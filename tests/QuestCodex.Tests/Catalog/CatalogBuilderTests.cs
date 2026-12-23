@@ -74,6 +74,88 @@ public class CatalogBuilderTests
         Assert.Equal("Find tape", cq.Description);
     }
 
+    /// <summary>SPT 5.0: 바닐라 문구는 quest.localization 에 있고 게임은 전역 로케일보다 그것을 먼저 쓴다. 목표 문구는 거기에만 있다.</summary>
+    [Fact]
+    public void Quest_text_prefers_the_quests_own_localization()
+    {
+        var q = Quest(Id(1), start: [new QuestCondition { Id = Id(12), ConditionType = "FindItem", DynamicLocale = false }], finish: [FinishCond(Id(11))]);
+        q.Localization = new()
+        {
+            ["kr"] = new()
+            {
+                [$"{Id(1)} name"] = "퀘스트 이름", [$"{Id(1)} description"] = "퀘스트 설명", [Id(11).ToString()] = "목표 문구", [Id(12).ToString()] = "시작 문구",
+            },
+            ["en"] = new() { [$"{Id(1)} name"] = "Quest name" },
+        };
+
+        var cat = CatalogBuilder.Build(Input([q], locale: new() { [$"{Id(1)} name"] = "전역 이름" }), Now);
+
+        var cq = cat.Quests[Id(1)];
+        Assert.Equal("퀘스트 이름", cq.Name);
+        Assert.Equal("퀘스트 설명", cq.Description);
+        Assert.Equal("목표 문구", Assert.Single(cq.Objectives).Text);
+        Assert.Equal("시작 문구", Assert.IsType<OtherRequirement>(Assert.Single(cq.Requirements)).Text);
+        Assert.DoesNotContain(cat.Warnings, w => w.Code == WarningCodes.MissingLocale);
+    }
+
+    [Fact]
+    public void Quest_localization_falls_back_to_the_global_locale_then_english()
+    {
+        var q = Quest(Id(1), finish: [FinishCond(Id(11)), FinishCond(Id(12))]);
+        q.Localization = new()
+        {
+            ["kr"] = new() { [Id(11).ToString()] = " " },
+            ["en"] = new() { [Id(11).ToString()] = "Quest EN", [Id(12).ToString()] = "Quest EN 2" },
+        };
+
+        var objectives = CatalogBuilder.Build(Input([q], locale: new() { [Id(11).ToString()] = "전역 문구" }), Now).Quests[Id(1)].Objectives;
+
+        Assert.Equal(["전역 문구", "Quest EN 2"], objectives.Select(o => o.Text));
+    }
+
+    /// <summary>SPT 5.0 의 Quest 에는 QuestName 속성이 없지만 모드 JSON 에는 남아 있을 수 있다.</summary>
+    [Fact]
+    public void Quest_name_left_in_mod_json_is_the_last_name_before_the_id()
+    {
+        var q = Quest(Id(1));
+        q.ExtensionData["QuestName"] = "Mod quest";
+
+        Assert.Equal("Mod quest", CatalogBuilder.Build(Input([q]), Now).Quests[Id(1)].Name);
+    }
+
+    /// <summary>
+    /// SPT 5.0 바닐라에는 스토리 진행용 이름 없는 퀘스트가 288개 있다. 러시아어 이름만 있는 5개도 같은 부류라 en 이름으로 판단한다.
+    /// 모드 퀘스트는 번역을 빼먹은 것일 수 있어 ID 로라도 보여 준다.
+    /// </summary>
+    [Fact]
+    public void Unnamed_vanilla_quests_are_hidden_but_mod_quests_stay()
+    {
+        var (internalQuest, russianOnly, named, mod) = (Quest(Id(1)), Quest(Id(2)), Quest(Id(3)), Quest(Id(4)));
+        internalQuest.Localization = new() { ["en"] = new() { [$"{Id(1)} name"] = "" } };
+        russianOnly.Localization = new() { ["ru"] = new() { [$"{Id(2)} name"] = "Игрожур" } };
+        named.Localization = new() { ["en"] = new() { [$"{Id(3)} name"] = "Debut" } };
+        var vanilla = new HashSet<string> { Id(1), Id(2), Id(3) };
+
+        var cat = CatalogBuilder.Build(Input([internalQuest, russianOnly, named, mod], vanilla: vanilla), Now);
+
+        Assert.Equal([Id(3).ToString(), Id(4).ToString()], cat.Quests.Keys);
+        Assert.Equal(new HashSet<string> { Id(1), Id(2) }, cat.HiddenQuestIds);
+        Assert.DoesNotContain(cat.Warnings, w => w.QuestId == Id(1).ToString());
+    }
+
+    [Fact]
+    public void Prerequisite_on_a_hidden_quest_is_unresolved_without_a_warning()
+    {
+        var hidden = Quest(Id(1));
+        var next = Quest(Id(2), start: [QuestCond(Id(21), Id(1))]);
+        next.Localization = new() { ["en"] = new() { [$"{Id(2)} name"] = "Debut" } };
+
+        var cat = CatalogBuilder.Build(Input([hidden, next], vanilla: new HashSet<string> { Id(1), Id(2) }), Now);
+
+        Assert.False(Assert.IsType<QuestRequirement>(Assert.Single(cat.Quests[Id(2)].Requirements)).Resolved);
+        Assert.DoesNotContain(cat.Warnings, w => w.Code == WarningCodes.DanglingPrereq);
+    }
+
     [Fact]
     public void Trader_metadata_comes_from_locale_then_base()
     {
@@ -146,10 +228,13 @@ public class CatalogBuilderTests
         Assert.Null(cat.Quests[Id(3)].FactionOnly);
     }
 
+    /// <summary>이름 없는 바닐라 퀘스트는 숨기므로, 바닐라로 둘 퀘스트에는 en 이름을 준다.</summary>
+    private static Dictionary<string, string> Named(params int[] quests) => quests.ToDictionary(n => $"{Id(n)} name", n => $"Quest {n}");
+
     [Fact]
     public void IsVanilla_uses_snapshot_and_missing_snapshot_warns()
     {
-        var withSnapshot = CatalogBuilder.Build(Input([Quest(Id(1)), Quest(Id(2))], vanilla: new HashSet<string> { Id(1) }), Now);
+        var withSnapshot = CatalogBuilder.Build(Input([Quest(Id(1)), Quest(Id(2))], en: Named(1), vanilla: new HashSet<string> { Id(1) }), Now);
         Assert.True(withSnapshot.Quests[Id(1)].IsVanilla);
         Assert.False(withSnapshot.Quests[Id(2)].IsVanilla);
         Assert.DoesNotContain(withSnapshot.Warnings, w => w.Code == WarningCodes.VanillaSnapshotMissing);
@@ -168,7 +253,7 @@ public class CatalogBuilderTests
         var origins = new Dictionary<string, string> { [Id(1).ToString()] = "SomeMod", [Id(2).ToString()] = "OtherMod" };
 
         var cat = CatalogBuilder.Build(Input([Quest(Id(1)), Quest(Id(2))],
-            vanilla: new HashSet<string> { Id(2) }, modOrigins: origins), Now);
+            en: Named(2), vanilla: new HashSet<string> { Id(2) }, modOrigins: origins), Now);
 
         Assert.Equal("SomeMod", cat.Quests[Id(1)].ModName);
         Assert.Null(cat.Quests[Id(2)].ModName); // 바닐라로 확정되면 origins 에 값이 있어도 무시
@@ -180,7 +265,7 @@ public class CatalogBuilderTests
         var origins = new Dictionary<string, string> { [Id(1).ToString()] = "SomeMod", [Id(2).ToString()] = "sptQuestLive" };
 
         var cat = CatalogBuilder.Build(Input([Quest(Id(1)), Quest(Id(2)), Quest(Id(3))],
-            vanilla: new HashSet<string> { Id(2), Id(3) }, modOrigins: origins), Now);
+            en: Named(2, 3), vanilla: new HashSet<string> { Id(2), Id(3) }, modOrigins: origins), Now);
 
         Assert.Null(cat.Quests[Id(1)].OverriddenBy);              // 모드 퀘스트는 ModName 쪽
         Assert.Equal("sptQuestLive", cat.Quests[Id(2)].OverriddenBy);
@@ -321,8 +406,8 @@ public class CatalogBuilderTests
         var (bullet, case_, gift) = (Id(711), Id(712), Id(713));
         var q = Quest(Id(10), rewards: new()
         {
-            ["Started"] = [Reward(RewardType.ProductionScheme, items: [Item(case_)], traderId: new SPTarkov.Server.Core.Utils.Json.StringOrInt(null, 10))],
-            ["Success"] = [Reward(RewardType.AssortmentUnlock, items: [Item(bullet)], loyalty: 3, traderId: new SPTarkov.Server.Core.Utils.Json.StringOrInt(Prapor, null))],
+            ["Started"] = [Reward(RewardType.ProductionScheme, items: [Item(case_)], traderId: new SPTarkov.Server.Core.Utils.Json.StringOrInt(10))],
+            ["Success"] = [Reward(RewardType.AssortmentUnlock, items: [Item(bullet)], loyalty: 3, traderId: new SPTarkov.Server.Core.Utils.Json.StringOrInt(Prapor))],
             ["Fail"] = [Reward(RewardType.Item, items: [Item(gift)])],   // 일회성 아이템 보상은 매기지 않는다
         });
         var input = Input([q]) with
@@ -350,7 +435,7 @@ public class CatalogBuilderTests
         var q = Quest(Id(10), rewards: new()
         {
             ["Started"] = [Reward(RewardType.Item, items: [Item(m4)])],
-            ["Success"] = [Reward(RewardType.Experience, value: 100), Reward(RewardType.AssortmentUnlock, items: [Item(m4)], loyalty: 1, traderId: new SPTarkov.Server.Core.Utils.Json.StringOrInt(Prapor, null)), Reward(RewardType.TraderUnlock, target: Therapist)],
+            ["Success"] = [Reward(RewardType.Experience, value: 100), Reward(RewardType.AssortmentUnlock, items: [Item(m4)], loyalty: 1, traderId: new SPTarkov.Server.Core.Utils.Json.StringOrInt(Prapor)), Reward(RewardType.TraderUnlock, target: Therapist)],
             ["Fail"] = [],
         });
 
@@ -448,7 +533,7 @@ public class CatalogBuilderTests
             new QuestCondition
             {
                 Id = Id(12), ConditionType = "LeaveItemAtLocation", DynamicLocale = false,
-                VisibilityConditions = [new VisibilityCondition { ConditionType = "CompleteCondition", Target = Id(11).ToString() }],
+                VisibilityConditions = [new VisibilityCondition { Id = "v", ConditionType = "CompleteCondition", Target = Id(11).ToString() }],
             },
         ]);
 
@@ -562,42 +647,6 @@ public class CatalogBuilderTests
         Id = id, ConditionType = "PlaceBeacon", DynamicLocale = false, Value = 1, ZoneId = zone,
     };
 
-    private static AlternativeGroup Group(MongoId quest, params MongoId[] conditions)
-        => new(quest.ToString(), conditions.Select(c => c.ToString()).ToList());
-
-    [Fact]
-    public void Alternative_group_becomes_one_objective_in_place_of_the_first_option()
-    {
-        var q = Quest(Id(1), finish: [FinishCond(Id(10)), Beacon(Id(11), "a"), Beacon(Id(12), "b"), Beacon(Id(13), "c"), FinishCond(Id(14))]);
-
-        var objectives = CatalogBuilder.Build(Input([q]) with { AlternativeGroups = [Group(Id(1), Id(13), Id(11), Id(12))] }, Now)
-            .Quests[Id(1)].Objectives;
-
-        Assert.Equal([Id(10).ToString(), Id(11).ToString(), Id(14).ToString()], objectives.Select(o => o.ConditionId));
-        Assert.Equal([Id(11).ToString(), Id(12).ToString(), Id(13).ToString()], objectives[1].AnyOf);
-        Assert.Empty(objectives[0].AnyOf);
-    }
-
-    [Fact]
-    public void Merged_objective_keeps_every_option_location()
-    {
-        var a = new MapPoint(1, 0, 1);
-        var b = new MapPoint(2, 0, 2);
-        var other = new MapPoint(3, 0, 3);
-        var q = Quest(Id(1), finish: [Beacon(Id(11), "a"), Beacon(Id(12), "b")]);
-        var zones = new PointTableBuilder().Add("bigmap", "a", a).Add("bigmap", "b", b).Add("woods", "b", other).Build();
-
-        var objective = Assert.Single(CatalogBuilder.Build(Input([q]) with
-        {
-            QuestZones = zones,
-            AlternativeGroups = [Group(Id(1), Id(11), Id(12))],
-        }, Now).Quests[Id(1)].Objectives);
-
-        Assert.Equal(["bigmap", "woods"], objective.Locations.Select(l => l.Map));
-        Assert.Equal([a, b], objective.Locations[0].Points);
-        Assert.Equal([other], objective.Locations[1].Points);
-    }
-
     private static QuestCondition HitCounter(MongoId id, params QuestConditionCounterCondition[] subs) => new()
     {
         Id = id, ConditionType = "CounterCreator", DynamicLocale = false, Value = 1,
@@ -654,82 +703,6 @@ public class CatalogBuilderTests
         Assert.Equal(["타길라", "타길라 경호원", "모드 보스", "모드 경호원", "unknownBot"], rule.Names);
         Assert.Equal(["스캐브", "스나이퍼 스캐브"], Assert.Single(objectives[1].Enemies).Names);
         Assert.Equal(["블랙 디비전", "웨지", "웨지 경호원"], Assert.Single(objectives[2].Enemies).Names);
-    }
-
-    [Fact]
-    public void Merged_objective_keeps_every_option_enemy_once()
-    {
-        var q = Quest(Id(1), finish:
-        [
-            HitCounter(Id(11), Hit("Kills", "Savage", "bossKilla")),
-            HitCounter(Id(12), Hit("Kills", "Savage", "bossGluhar")),
-            HitCounter(Id(13), Hit("Kills", "Savage", "bossKilla")),
-        ]);
-
-        var objective = Assert.Single(CatalogBuilder.Build(Input([q]) with { AlternativeGroups = [Group(Id(1), Id(11), Id(12), Id(13))] }, Now)
-            .Quests[Id(1)].Objectives);
-
-        Assert.Equal(["kills:Savage:bossKilla", "kills:Savage:bossGluhar"], objective.Enemies.Select(Show));
-    }
-
-    [Fact]
-    public void Objective_waiting_for_a_group_waits_for_the_merged_objective()
-    {
-        var after = FinishCond(Id(14));
-        after.VisibilityConditions =
-        [
-            new VisibilityCondition { ConditionType = "CompleteCondition", Target = Id(11).ToString() },
-            new VisibilityCondition { ConditionType = "CompleteCondition", Target = Id(12).ToString() },
-        ];
-        var q = Quest(Id(1), finish: [Beacon(Id(11), "a"), Beacon(Id(12), "b"), after]);
-
-        var objectives = CatalogBuilder.Build(Input([q]) with { AlternativeGroups = [Group(Id(1), Id(11), Id(12))] }, Now)
-            .Quests[Id(1)].Objectives;
-
-        Assert.Equal([Id(11).ToString()], objectives[1].VisibleAfter);
-    }
-
-    [Fact]
-    public void Group_of_another_quest_leaves_objectives_alone()
-    {
-        var q = Quest(Id(1), finish: [Beacon(Id(11), "a"), Beacon(Id(12), "b")]);
-
-        var cat = CatalogBuilder.Build(Input([q]) with { AlternativeGroups = [Group(Id(2), Id(21), Id(22))] }, Now);
-
-        Assert.Equal(2, cat.Quests[Id(1)].Objectives.Count);
-        Assert.All(cat.Quests[Id(1)].Objectives, o => Assert.Empty(o.AnyOf));
-        Assert.DoesNotContain(cat.Warnings, w => w.Code == WarningCodes.AlternativeGroupInvalid);
-    }
-
-    [Theory]
-    [InlineData(new[] { 11, 99 })] // 퀘스트에 없는 조건
-    [InlineData(new[] { 11 })]     // 2개 미만
-    [InlineData(new[] { 11, 11 })] // 중복을 빼면 2개 미만
-    public void Invalid_group_is_ignored_with_a_warning(int[] conditions)
-    {
-        var q = Quest(Id(1), finish: [Beacon(Id(11), "a"), Beacon(Id(12), "b")]);
-
-        var cat = CatalogBuilder.Build(Input([q]) with
-        {
-            AlternativeGroups = [Group(Id(1), conditions.Select(Id).ToArray())],
-        }, Now);
-
-        Assert.Equal(2, cat.Quests[Id(1)].Objectives.Count);
-        Assert.Contains(cat.Warnings, w => w.Code == WarningCodes.AlternativeGroupInvalid && w.QuestId == Id(1).ToString());
-    }
-
-    [Fact]
-    public void Group_overlapping_an_earlier_group_is_ignored_with_a_warning()
-    {
-        var q = Quest(Id(1), finish: [Beacon(Id(11), "a"), Beacon(Id(12), "b"), Beacon(Id(13), "c")]);
-
-        var cat = CatalogBuilder.Build(Input([q]) with
-        {
-            AlternativeGroups = [Group(Id(1), Id(11), Id(12)), Group(Id(1), Id(12), Id(13))],
-        }, Now);
-
-        Assert.Equal([Id(11).ToString(), Id(13).ToString()], cat.Quests[Id(1)].Objectives.Select(o => o.ConditionId));
-        Assert.Contains(cat.Warnings, w => w.Code == WarningCodes.AlternativeGroupInvalid);
     }
 
     [Fact]

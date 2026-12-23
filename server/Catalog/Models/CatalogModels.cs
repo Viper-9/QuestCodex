@@ -2,8 +2,6 @@ namespace QuestCodex.Catalog.Models;
 
 public static class WarningCodes
 {
-    /// <summary>택1 그룹의 조건이 퀘스트에 없거나, 2개 미만이거나, 다른 그룹과 겹친다. 그 그룹은 합치지 않는다.</summary>
-    public const string AlternativeGroupInvalid = "alternativeGroupInvalid";
     public const string DanglingPrereq = "danglingPrereq";
     public const string MissingLocale = "missingLocale";
     public const string UnknownTrader = "unknownTrader";
@@ -41,12 +39,6 @@ public sealed record Objective(
     /// 대부분 비어 있다. 빈 값은 Locations 와 같은 이유로 Array.Empty.
     /// </summary>
     public IReadOnlyList<string> VisibleAfter { get; init; } = Array.Empty<string>();
-
-    /// <summary>
-    /// 택1 그룹을 합친 목표면 그룹의 조건 ID 전부(자기 포함). 아니면 빈 목록. 이 중 하나만 끝나면 이 목표가 끝난 것이다.
-    /// 빈 값은 Locations 와 같은 이유로 Array.Empty.
-    /// </summary>
-    public IReadOnlyList<string> AnyOf { get; init; } = Array.Empty<string>();
 
     /// <summary>
     /// 처치·명중 목표가 인정하는 적(Kills/Shots 하위 조건마다 하나). 그 밖의 목표는 빈 목록. 빈 값은 Locations 와 같은 이유로 Array.Empty.
@@ -212,7 +204,12 @@ public sealed record Catalog(
     /// <summary>아이템 tpl → 주로 나오는 곳(컨테이너·봇). Collector 제출 아이템만(12 kappa-loot-sources 스펙).</summary>
     SortedDictionary<string, LootSource> LootSources,
     /// <summary>map 키 → 바닐라 보스 출현 구역·확률(지도의 보스 토글, 18 스펙).</summary>
-    SortedDictionary<string, MapBossSpawns> Bosses);
+    SortedDictionary<string, MapBossSpawns> Bosses)
+{
+    /// <summary>카탈로그에서 뺀 이름 없는 바닐라 내부 퀘스트. 진행 상태가 프로필의 이런 퀘스트를 고아로 경고하지 않게 한다.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public IReadOnlySet<string> HiddenQuestIds { get; init; } = new HashSet<string>();
+}
 
 /// <summary>Containers = 하나 열었을 때 들어 있을 확률 높은 순, Bots = 봇 묶음 키(scav·pmc·boss·raider·cultist·other).</summary>
 public sealed record LootSource(IReadOnlyList<LootContainer> Containers, IReadOnlyList<string> Bots);

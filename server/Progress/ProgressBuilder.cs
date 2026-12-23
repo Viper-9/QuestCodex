@@ -23,13 +23,9 @@ public static class ProgressBuilder
         foreach (var entry in pmc.Quests ?? [])
         {
             var qid = entry.QId.ToString();
-            if (!catalog.Quests.ContainsKey(qid))
-            {
-                warnings.Add(new CatalogWarning(qid, WarningCodes.OrphanQuest, "profile has a quest that is not in the catalog"));
-                continue;
-            }
-
-            statusById[qid] = entry;
+            // 숨긴 퀘스트도 보이는 퀘스트의 선행 조건으로 쓰이므로 상태는 기억한다.
+            if (catalog.Quests.ContainsKey(qid) || catalog.HiddenQuestIds.Contains(qid)) statusById[qid] = entry;
+            else warnings.Add(new CatalogWarning(qid, WarningCodes.OrphanQuest, "profile has a quest that is not in the catalog"));
         }
 
         var counters = new Dictionary<string, double>(StringComparer.Ordinal);
@@ -57,10 +53,8 @@ public static class ProgressBuilder
             var objectives = new SortedDictionary<string, ObjectiveProgress>(StringComparer.Ordinal);
             foreach (var o in cq.Objectives)
             {
-                // 택1 묶음을 합친 목표는 어느 선택지의 기록이든 이 목표의 기록이다
-                IReadOnlyList<string> ids = o.AnyOf.Count > 0 ? o.AnyOf : [o.ConditionId];
-                var current = ids.Max(id => counters.GetValueOrDefault(id, 0));
-                var marked = completed is not null && ids.Any(completed.Contains);
+                var current = counters.GetValueOrDefault(o.ConditionId, 0);
+                var marked = completed is not null && completed.Contains(o.ConditionId);
                 if (marked && o.TargetCount is { } goal) current = Math.Max(current, goal);
                 var done = finished || marked || (o.TargetCount is { } target && current >= target);
                 objectives[o.ConditionId] = new ObjectiveProgress(current, o.TargetCount, done);

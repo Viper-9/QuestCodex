@@ -13,7 +13,7 @@ using Path = System.IO.Path;
 namespace QuestCodex.Tests.Smoke;
 
 /// <summary>
-/// 실제 SPT_Data 로 전체 바닐라 카탈로그를 빌드한다. QUESTCODEX_SPT_DATA(기본 F:\SPT4.1.2\SPT_Runtime\SPT_Data\database)가 없으면 건너뛴다.
+/// 실제 SPT_Data 로 전체 바닐라 카탈로그를 빌드한다. QUESTCODEX_SPT_DATA(기본 F:\SPT5.0\SPT_Runtime\SPT_Data\database)가 없으면 건너뛴다.
 ///
 /// 역직렬화 노트(스펙 §6.2): System.Text.Json 기본 옵션으로는 SPTarkov.Server.Core.Models.Common.MongoId 를
 /// 역직렬화할 수 없다 — MongoId 구조체 자체에는 [JsonConverter] 어트리뷰트가 없고(ilspycmd 확인 완료),
@@ -25,7 +25,7 @@ namespace QuestCodex.Tests.Smoke;
 public class VanillaSmokeTests
 {
     private static readonly string DataDir =
-        Environment.GetEnvironmentVariable("QUESTCODEX_SPT_DATA") ?? @"F:\SPT4.1.2\SPT_Runtime\SPT_Data\database";
+        Environment.GetEnvironmentVariable("QUESTCODEX_SPT_DATA") ?? @"F:\SPT5.0\SPT_Runtime\SPT_Data\database";
 
     private static readonly JsonUtil SptJson = new([new SptJsonConverterRegistrator()]);
 
@@ -45,27 +45,35 @@ public class VanillaSmokeTests
             .Select(dir => Deserialize<TraderBase>(Path.Combine(dir, "base.json")))
             .ToDictionary(t => t.Id);
 
-        var input = new CatalogInput("en", "4.1.5", "test", quests, traders, items, en, en,
-            new HashSet<MongoId>(), new HashSet<MongoId>(), quests.Keys.Select(k => k.ToString()).ToHashSet(), "4.1.5");
+        var input = new CatalogInput("en", "5.0.0", "test", quests, traders, items, en, en,
+            new HashSet<MongoId>(), new HashSet<MongoId>(), quests.Keys.Select(k => k.ToString()).ToHashSet(), "5.0.0");
 
         var catalog = CatalogBuilder.Build(input, DateTimeOffset.UtcNow);
 
         Assert.True(catalog.Quests.Count > 300, $"only {catalog.Quests.Count} quests");
         Assert.DoesNotContain(catalog.Warnings, w => w.Code == WarningCodes.BuildFailed);
 
-        var danglingPrereq = catalog.Warnings.Where(w => w.Code == WarningCodes.DanglingPrereq).ToList();
-        Assert.True(danglingPrereq.Count == 0,
-            $"{danglingPrereq.Count} dangling prereqs: {string.Join(", ", danglingPrereq.Select(w => $"{w.QuestId}: {w.Detail}"))}");
+        // Friend from Norvinsk - Part 5 의 선행 퀘스트 하나가 5.0.0 데이터에 없다(SPT 데이터 자체의 누락)
+        Assert.Equal(["686404d348e7bb4146002cac: prerequisite 686403eeb4aaef121c0f0f06 not in quest table"],
+            catalog.Warnings.Where(w => w.Code == WarningCodes.DanglingPrereq).Select(w => $"{w.QuestId}: {w.Detail}"));
 
-        var missingLocale = catalog.Warnings.Count(w => w.Code == WarningCodes.MissingLocale);
-        Assert.True(missingLocale < catalog.Quests.Count * 0.05, $"{missingLocale} quests missing locale");
+        // 이름 없는 내부 퀘스트는 빠지고, 이름 있는 퀘스트는 전부 남는다. 문구가 없는 목표는 스토리 챕터(하위 퀘스트를 가리키는 목표)와
+        // 5.0.0 데이터에 번역이 없는 두 개뿐이다(Network Provider - Part 1, Last Spurt - Pioneer).
+        Assert.Equal(quests.Count, catalog.Quests.Count + catalog.HiddenQuestIds.Count);
+        Assert.Equal(288, catalog.HiddenQuestIds.Count);
+        Assert.All(catalog.Quests.Values, q => Assert.NotEqual(q.Id, q.Name));
+        Assert.Equal(["625d6ff5ddc94657c21a1625", "686531bc87eb213a8e078e99"],
+            catalog.Warnings.Where(w => w.Code == WarningCodes.MissingLocale && quests[new MongoId(w.QuestId!)].IsStoryQuest != true)
+                .Select(w => w.QuestId));
         Assert.All(catalog.Quests.Values, q => Assert.True(q.IsVanilla));
+        Assert.All(catalog.Traders.Values, t => Assert.True(t.IsVanilla, $"{t.Id} {t.Name} counted as a mod trader"));
         Assert.Contains(catalog.RewardIndex["weapon"], _ => true);
 
-        // 준비물: 바닐라 퍼니셔 파트 4 는 12게이지 산탄총 목록과 등대 제한을 가진다
+        // 준비물: 퍼니셔 파트 4 는 저격소총 2정과 등대 제한을, Stirrup 은 권총 29정 목록을 가진다
         var punisher4 = catalog.Quests["59ca264786f77445a80ed044"];
         Assert.Equal("Lighthouse", punisher4.Location);
-        Assert.True(punisher4.Objectives[0].Prep?.Weapons.Count >= 10);
+        Assert.Equal(2, punisher4.Objectives[0].Prep?.Weapons.Count);
+        Assert.True(catalog.Quests["596b455186f77457cb50eccb"].Objectives[0].Prep?.Weapons.Count >= 10);
         Assert.Contains(punisher4.Objectives, o => o.Prep?.Item is { Action: "handover", FoundInRaid: true });
     }
 
@@ -87,7 +95,7 @@ public class VanillaSmokeTests
         var en = Deserialize<Dictionary<string, string>>(Path.Combine(DataDir, "locales", "global", "en.json"));
 
         var keys = new Dictionary<string, string>(StringComparer.Ordinal);
-        var loots = new List<(string, LooseLoot?)>();
+        var lootPaths = new List<(string Map, string Path)>();
         foreach (var dir in Directory.GetDirectories(Path.Combine(DataDir, "locations")))
         {
             var basePath = Path.Combine(dir, "base.json");
@@ -97,25 +105,28 @@ public class VanillaSmokeTests
             var map = id.GetString()!.ToLowerInvariant();
             keys[mongoId.GetString()!] = map;
             var lootPath = Path.Combine(dir, "looseLoot.json");
-            if (File.Exists(lootPath)) loots.Add((map, Deserialize<LooseLoot>(lootPath)));
+            if (File.Exists(lootPath)) lootPaths.Add((map, lootPath));
         }
 
+        var loots = lootPaths.AsParallel().AsOrdered().WithDegreeOfParallelism(4).Select(x => (x.Map, (LooseLoot?)Deserialize<LooseLoot>(x.Path))).ToList();
+
         var snapshot = QuestZoneSnapshot.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Data", "quest-zones.json")));
-        var input = new CatalogInput("en", "4.1.5", "test", quests, new Dictionary<MongoId, TraderBase>(), items, en, en,
-            new HashSet<MongoId>(), new HashSet<MongoId>(), null, null,
+        var input = new CatalogInput("en", "5.0.0", "test", quests, new Dictionary<MongoId, TraderBase>(), items, en, en,
+            new HashSet<MongoId>(), new HashSet<MongoId>(), quests.Keys.Select(k => k.ToString()).ToHashSet(), "5.0.0",
             QuestZones: snapshot.Zones, QuestItemSpawns: LooseLootSpawns.Forced(loots), LocationKeys: keys, LockedDoors: snapshot.Doors,
             QuestZoneAreas: snapshot.Areas);
 
         var catalog = CatalogBuilder.Build(input, DateTimeOffset.UtcNow);
 
-        // BP 연료 확보(Customs): 목표 4개 모두 bigmap 좌표, Reserve 의 fuel4 복사본은 규칙 1 로 빠진다
+        // Oil Run(Customs, 옛 BP Depot): 목표 하나가 연료 4곳을 모두 가진다(zoneIds). Reserve 의 fuel4 복사본은 규칙 1 로 빠진다
         var bpDepot = catalog.Quests["59c124d686f774189b3c843f"].Objectives;
-        Assert.Equal(4, bpDepot.Count);
-        Assert.All(bpDepot, o => Assert.Equal("bigmap", Assert.Single(o.Locations).Map));
+        var fuel = Assert.Single(Assert.Single(bpDepot).Locations);
+        Assert.Equal("bigmap", fuel.Map);
+        Assert.Equal(4, fuel.Points.Count);
 
-        // 광신도 - 파트 2(any): 규칙 2 로 세 맵
+        // Weapons Circulation(any): 규칙 2 로 목표마다 존이 있는 맵(삼림 두 곳, 해안선 한 곳)
         var cult2Maps = catalog.Quests["5a27ba1c86f77461ea5a3c56"].Objectives.SelectMany(o => o.Locations).Select(l => l.Map).ToHashSet();
-        Assert.Equal(new HashSet<string> { "bigmap", "woods", "shoreline" }, cult2Maps);
+        Assert.Equal(new HashSet<string> { "woods", "shoreline" }, cult2Maps);
 
         // Beneath The Streets(marathon): Labs
         var beneath = catalog.Quests["66aba85403e0ee3101042877"].Objectives.SelectMany(o => o.Locations).ToList();
@@ -125,36 +136,29 @@ public class VanillaSmokeTests
         var supplyPlans = catalog.Quests["596a0e1686f7741ddf17dbee"].Objectives.First(o => o.ConditionType == "FindItem");
         Assert.NotEmpty(supplyPlans.Locations);
 
-        // 못 찾은 존은 tools/zone-dump/dumps/README.md 의 "남은 존" 목록과 같아야 한다. 새로 빠지는 존이 생기면(스냅샷 누락,
-        // SPT 업데이트로 ID 변경) 여기서 드러난다. 목록을 줄였다면 README 와 이 기대값을 함께 고친다.
+        // 못 찾은 존은 Smoke/missing-zones.txt 와 같아야 한다. 5.0 맵을 재덤프하기 전까지 좌표가 없는 존 목록이다.
+        // 새로 빠지는 존이 생기면(스냅샷 누락, SPT 업데이트로 ID 변경) 여기서 드러난다. 재덤프로 확보하면 파일에서 지운다.
         var notFound = catalog.Warnings.Where(w => w.Code == WarningCodes.QuestZoneNotFound)
             .Select(w => w.Detail.Split('\'')[1]).ToHashSet();
-        string[] remaining =
-        [
-            "bunker2", "Check_cinema", "Labs_transits", "1", // 미궁 7개는 2026-10-01 재덤프로 확보
-        ];
-        Assert.Equal(remaining.ToHashSet(), notFound);
+        AssertMatchesList("missing-zones.txt", notFound);
 
-        // 잠긴 문(06 스펙): 모든 문의 열쇠가 실제 아이템 이름으로 풀린다(tpl 그대로 남은 것 0개). 아이스브레이커 열쇠와 인터체인지
-        // 확장 구역 키카드 하나는 5.0 에서 생긴 아이템이라 4.1 DB 에 없다. 5.0 데이터로 바꾸면 이 예외를 지운다.
-        const string expandedInterchangeKeycard = "68cc09872bdcc15c010c2668";
-        var doors = catalog.LockedDoors.Where(kv => kv.Key != "icebreaker").SelectMany(kv => kv.Value)
-            .Where(d => d.KeyTpl != expandedInterchangeKeycard).ToList();
+        // 잠긴 문(06 스펙): 모든 문의 열쇠가 실제 아이템 이름으로 풀린다(tpl 그대로 남은 것 0개).
+        var doors = catalog.LockedDoors.SelectMany(kv => kv.Value).Where(d => d.KeyTpl.Length > 0).ToList();
         Assert.Equal(34, catalog.LockedDoors["bigmap"].Count);
         Assert.All(doors, d => Assert.NotEqual(d.KeyTpl, d.KeyName));
         Assert.Contains(catalog.LockedDoors["laboratory"], d => d.Kind == "keycard");
 
         // 구역 영역(08 스펙): 구역 처치와 신호탄 목표는 영역을, 설치 목표(BP 연료 확보)는 영역 없이 점만
-        var logging = catalog.Quests["67503219527c9a38e80496ae"].Objectives.SelectMany(o => o.Locations).ToList();
-        Assert.Contains(logging, l => l.Map == "woods" && l.Areas.Any(a => a.SizeX == 500 && a.SizeZ == 1600));
+        var favor = catalog.Quests["63966fe7ea74a47c2d3fc0e6"].Objectives.SelectMany(o => o.Locations).ToList();
+        Assert.Contains(favor, l => l.Map == "woods" && l.Areas.Any(a => a.SizeX == 400 && a.SizeZ == 400));
         var payback = catalog.Quests["63966fd9ea19ac7ed845db30"].Objectives.SelectMany(o => o.Locations).ToList();
         Assert.Contains(payback, l => l.Areas.Count > 0);
         Assert.All(bpDepot.SelectMany(o => o.Locations), l => Assert.Empty(l.Areas));
 
-        // 호텔 안뜰 신호탄(Huntsman Administrator): 감지 상자 중심 10.3m 가 아니라 바닥 + 1m 로 층을 정한다
-        var huntsmanFlare = catalog.Quests["639136df4b15ca31f76bc31f"].Objectives
-            .Single(o => o.ConditionId == "63aaccae87413d64ae079631").Locations.SelectMany(l => l.Areas).Single();
-        Assert.True(huntsmanFlare.MaxY < 2, $"flare anchored at {huntsmanFlare.MinY}..{huntsmanFlare.MaxY}");
+        // Payback 신호탄: 감지 상자(9.3~30.5m)의 중심이 아니라 바닥 + 1m 로 층을 정한다
+        var flare = payback.SelectMany(l => l.Areas).Single(a => Math.Abs(a.SizeX - 76.69) < 0.01);
+        Assert.Equal(10.32, flare.MinY, 2);
+        Assert.Equal(flare.MinY, flare.MaxY);
     }
 
     /// <summary>
@@ -203,20 +207,30 @@ public class VanillaSmokeTests
         var warnings = new List<CatalogWarning>();
         var exits = ExitBuilder.Build(snapshot.Exits, db, new LocaleResolver(en, en), tpl => tpl, warnings);
 
-        Assert.Empty(warnings.Select(w => w.Detail));
+        // 5.0 에서 세관·인터체인지 탈출구 이름이 바뀌었고 새 맵이 생겨 좌표가 없는 것들(재덤프 전까지). 그 밖의 맵은 전부 좌표가 있다.
+        AssertMatchesList("missing-exits.txt", warnings.Select(w => w.Detail).ToHashSet());
         // 등대는 덤프 좌표: 라이브에서 없어진 택시 V-Ex 가 있고, 이름은 build-snapshot.js 의 EXIT_NAMES
         Assert.Contains(exits["lighthouse"], e => e is { Key: " V-Ex_light", Name: "Road to Military Base V-Ex", Kind: "pmc", Chance: 50 });
-        // 인터체인지: 공용 EMERCOM, PMC 전용 발전소(5,000 RUB, 50%), 협동은 공용, 환승 2개(세관·시내)
-        var interchange = exits["interchange"];
-        Assert.Contains(interchange, e => e is { Key: "SE Exfil", Kind: "shared", Name: "Emercom Checkpoint" });
-        Assert.Contains(interchange, e => e is { Key: "PP Exfil", Kind: "pmc", Requirement: "Bring 5,000 RUB", Chance: 50 });
-        Assert.Contains(interchange, e => e is { Key: "Interchange Cooperation", Kind: "shared", RequirementKind: "coop" });
-        Assert.Equal(["bigmap", "tarkovstreets"], interchange.Where(e => e.Kind == "transit").Select(e => e.Target));
-        Assert.Contains(exits["bigmap"], e => e.Kind == "scav");
+        // 시내: PMC 전용 택시(5,000 RUB, 50%), 협동은 공용. 인터체인지: 환승 2개(세관·시내)
+        Assert.Contains(exits["tarkovstreets"], e => e is { Key: "E7_car", Kind: "pmc", Requirement: "Bring 5,000 RUB", Chance: 50 });
+        Assert.Contains(exits["tarkovstreets"], e => e is { Key: "Exit_E10_coop", Kind: "shared", RequirementKind: "coop" });
+        Assert.Equal(["bigmap", "tarkovstreets"], exits["interchange"].Where(e => e.Kind == "transit").Select(e => e.Target));
+        Assert.Contains(exits["tarkovstreets"], e => e.Kind == "scav");
         // 진영별로 키가 다른 같은 탈출구는 공용 하나로(해안선 Road to Customs)
         Assert.Single(exits["shoreline"], e => e.Name == "Road to Customs" && e.Kind == "shared");
         // 비밀 탈출구(base.secretExits): 삼림 "Railway Bridge to Tarkov"는 공용 + secret
         Assert.Contains(exits["woods"], e => e is { Key: "woods_secret_minefield", Kind: "shared", RequirementKind: "secret", Name: "Railway Bridge to Tarkov" });
+    }
+
+    /// <summary>Smoke 폴더의 목록 파일(한 줄에 하나, # 은 주석)과 정확히 같은지. 다르면 더해진 것과 빠진 것을 보여 준다.</summary>
+    private static void AssertMatchesList(string file, IReadOnlySet<string> actual)
+    {
+        var expected = File.ReadAllLines(Path.Combine(AppContext.BaseDirectory, "Smoke", file))
+            .Where(l => l.Trim().Length > 0 && !l.StartsWith('#')).ToHashSet();
+        var added = actual.Except(expected).Order(StringComparer.Ordinal).ToList();
+        var gone = expected.Except(actual).Order(StringComparer.Ordinal).ToList();
+        Assert.True(added.Count == 0 && gone.Count == 0,
+            $"{file}: {added.Count} new [{string.Join(" | ", added)}], {gone.Count} no longer missing [{string.Join(" | ", gone)}]");
     }
 
     private static T Deserialize<T>(string path)

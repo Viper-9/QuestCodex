@@ -20,11 +20,12 @@ public class ModMetadataTests
     }
 
     [Fact]
-    public void SptVersion_range_accepts_4_1_x()
+    public void SptVersion_range_accepts_5_0_x()
     {
-        Assert.True(_meta.SptVersion.IsSatisfied(new SemanticVersioning.Version("4.1.2")));
-        Assert.True(_meta.SptVersion.IsSatisfied(new SemanticVersioning.Version("4.1.5")));
-        Assert.False(_meta.SptVersion.IsSatisfied(new SemanticVersioning.Version("4.2.0")));
+        Assert.True(_meta.SptVersion.IsSatisfied(new SemanticVersioning.Version("5.0.0")));
+        Assert.True(_meta.SptVersion.IsSatisfied(new SemanticVersioning.Version("5.0.3")));
+        Assert.False(_meta.SptVersion.IsSatisfied(new SemanticVersioning.Version("4.1.5")));
+        Assert.False(_meta.SptVersion.IsSatisfied(new SemanticVersioning.Version("5.1.0")));
     }
 
     [Fact]

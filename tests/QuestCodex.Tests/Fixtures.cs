@@ -39,6 +39,21 @@ public static class Fixtures
         Type = QuestTypeEnum.Completion,
         Restartable = false,
         CanShowNotificationsInGame = true,
+        Note = $"{id} note",
+        FailMessageText = $"{id} failMessageText",
+        StartedMessageText = $"{id} startedMessageText",
+        SuccessMessageText = $"{id} successMessageText",
+        DeclinePlayerMessage = $"{id} declinePlayerMessage",
+        CompletePlayerMessage = $"{id} completePlayerMessage",
+        ChangeQuestMessageText = $"{id} changeQuestMessageText",
+        IsKey = false,
+        InstantComplete = false,
+        SecretQuest = false,
+        Status = QuestStatusEnum.Locked,
+        ProgressSource = "eft",
+        RankingModes = [],
+        GameModes = [],
+        ArenaLocations = [],
         Conditions = new QuestConditionTypes { AvailableForStart = start ?? [], AvailableForFinish = finish ?? [], Fail = fail ?? [] },
         Rewards = rewards ?? new() { ["Started"] = [], ["Success"] = [], ["Fail"] = [] },
     };
@@ -80,7 +95,7 @@ public static class Fixtures
 
     public static TemplateItem Template(MongoId id, MongoId parent, string? name = null)
     {
-        var t = new TemplateItem { Id = id, Parent = parent };
+        var t = new TemplateItem { Id = id, Parent = parent, Properties = new TemplateItemProperties() };
         if (name is not null) t.Name = name;
         return t;
     }
@@ -98,7 +113,7 @@ public static class Fixtures
         TaskConditionCounters = new(),
     };
 
-    public static QuestStatus ProfileQuest(MongoId qid, QuestStatusEnum status, double start = 0) => new()
+    public static QuestStatus ProfileQuest(MongoId qid, QuestStatusEnum status, long start = 0) => new()
     {
         QId = qid, Status = status, StartTime = start, StatusTimers = new(),
     };

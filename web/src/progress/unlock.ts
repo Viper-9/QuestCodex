@@ -74,6 +74,8 @@ export function sourcePath(
         if ((traders.get(key)?.value ?? -Infinity) < r.value) traders.set(key, { traderId: r.traderId, kind, value: r.value })
       }
       if (r.kind !== 'quest') continue
+      // 카탈로그에 없는 선행(이름 없는 내부 퀘스트)은 진행 상태가 오지 않는다. 못 채웠으면 서버가 잠김 사유로 알려 준다.
+      if (!catalog.quests[r.questId] && !qp.lockReasons.some((l) => l.kind === 'quest' && l.questId === r.questId)) continue
       const cur = statusOf(r.questId)
       if (r.needStatuses.includes(cur)) continue
       // 이미 끝난 선행이 다른 결과를 요구 — 실패해 버렸으면 failed, 완료해 버렸으면 택일 분기(branch)

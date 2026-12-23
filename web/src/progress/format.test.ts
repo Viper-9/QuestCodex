@@ -27,9 +27,9 @@ describe('lockReasonText', () => {
       .toBe('Peacekeeper standing 0.40 needed (now 0.12)')
     expect(lockReasonText({ kind: 'faction', need: 'bear' }, lookup, en)).toBe('BEAR only')
   })
-  it('카탈로그에 없는 선행은 ID 그대로', () => {
-    expect(lockReasonText({ kind: 'quest', questId: 'zz', needStatuses: ['Fail'], currentStatus: 'Success' }, lookup, ko))
-      .toBe('zz: 실패 필요')
+  it('카탈로그에 없는 선행(숨긴 내부 퀘스트 등)은 알 수 없는 퀘스트로', () => {
+    expect(lockReasonText({ kind: 'quest', questId: '69bbfae89ce356593c0e2f35', needStatuses: ['Fail'], currentStatus: 'Success' }, lookup, ko))
+      .toBe('알 수 없는 퀘스트 (69bbfae8): 실패 필요')
   })
 })
 

@@ -2,7 +2,7 @@ import type { CatalogQuest, Requirement } from '../api/catalog'
 import type { LockReason, QuestProgress, QuestStatus } from '../api/progress'
 import type { T, UiKey } from '../i18n/index'
 import type { NameLookup } from '../wiki/derive'
-import { formatInt, formatRequirement, otherConditionText } from '../wiki/format'
+import { formatInt, formatRequirement, otherConditionText, shortId } from '../wiki/format'
 import type { ListLine } from '../wiki/LineList'
 
 // 진행현황 표시 문자열. wiki/format.ts 와 같은 규칙 — t 를 인자로 받아 React 없이 테스트된다.
@@ -38,7 +38,7 @@ export function lockReasonText(r: LockReason, lookup: NameLookup, t: T): string 
   switch (r.kind) {
     case 'quest':
       return t('lock.quest', {
-        quest: lookup.questName(r.questId) ?? r.questId,
+        quest: lookup.questName(r.questId) ?? t('fmt.unknownQuest', { id: shortId(r.questId) }),
         need: r.needStatuses.map((s) => statusLabel(s, t)).join('/'),
       })
     case 'level':

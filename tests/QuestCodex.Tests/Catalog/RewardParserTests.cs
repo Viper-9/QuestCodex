@@ -60,7 +60,7 @@ public class RewardParserTests
     public void AssortUnlock_uses_items_template_not_target()
     {
         var reward = Reward(RewardType.AssortmentUnlock, items: [Item(M4)], target: "synthetic-preview-id", loyalty: 2,
-            traderId: new StringOrInt(Prapor, null));
+            traderId: new StringOrInt(Prapor));
 
         var r = Assert.IsType<AssortUnlockReward>(NewParser().Parse(reward, [], "q"));
 
@@ -74,7 +74,7 @@ public class RewardParserTests
     public void AssortUnlock_with_empty_items_keeps_null_tpl_and_warns()
     {
         var warnings = new List<CatalogWarning>();
-        var reward = Reward(RewardType.AssortmentUnlock, items: [], loyalty: 1, traderId: new StringOrInt(Prapor, null));
+        var reward = Reward(RewardType.AssortmentUnlock, items: [], loyalty: 1, traderId: new StringOrInt(Prapor));
 
         var r = Assert.IsType<AssortUnlockReward>(NewParser().Parse(reward, warnings, "q"));
 
@@ -89,7 +89,7 @@ public class RewardParserTests
     [InlineData(null, "10")]
     public void ProductionScheme_reads_area_type_from_trader_id_int_or_string(int? num, string? str)
     {
-        var reward = Reward(RewardType.ProductionScheme, items: [Item(M4)], traderId: new StringOrInt(str, num));
+        var reward = Reward(RewardType.ProductionScheme, items: [Item(M4)], traderId: str is null ? new StringOrInt(num!.Value) : new StringOrInt(str));
 
         var r = Assert.IsType<ProductionReward>(NewParser().Parse(reward, [], "q"));
 

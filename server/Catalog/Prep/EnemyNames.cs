@@ -14,8 +14,7 @@ namespace QuestCodex.Catalog.Prep;
 /// </summary>
 public sealed class EnemyNames(LocaleResolver locale, string lang)
 {
-    // 이름에서 빼는 역할(사용자 결정 2026-11-07): 개발용(바닐라 enum 의 test·bossTest·followerTest)과 스톰트루퍼 —
-    // bossStormtrooper(QuestBackport)·followerStormtrooper(바닐라 Small Business 2) 모두 이 클라이언트 enum 에 없어 카운트되지 않는다.
+    // 이름에서 빼는 역할(사용자 결정 2026-11-07): 개발용(바닐라 enum 의 test·bossTest·followerTest)과 스톰트루퍼(boss·follower).
     private static readonly HashSet<string> Hidden = new(StringComparer.OrdinalIgnoreCase)
         { "test", "bossTest", "followerTest", "bossStormtrooper", "followerStormtrooper" };
 
@@ -81,9 +80,7 @@ public sealed class EnemyNames(LocaleResolver locale, string lang)
         ["infectedPmc"] = ("Infected", "감염자", "Заражённый"),
         ["infectedTagilla"] = ("Infected Tagilla", "감염된 타길라", "Заражённый Тагилла"),
 
-        // 모드 봇 — 역할 이름 로케일을 넣는 모드가 없어(2026-11-07 확인) 표에 둔다. 사용자 결정(2026-11-07):
-        // 웨지 계열은 웨지·웨지 경호원으로 묶는다. bossWedge 는 Black Division 모드(아이스브레이커 스폰), bossWedgeLab·followerWedgeLab 은
-        // QuestBackport 가 라이브 퀘스트에서 옮겨 온 역할로 이 클라이언트에는 없어 카운트되지 않지만 같은 이름으로 보여 준다.
+        // 웨지 계열은 웨지·웨지 경호원으로 묶는다(사용자 결정 2026-11-07).
         // 이름에 BlackDiv 가 들어간 역할은 표가 아니라 NameOf 의 규칙으로 "블랙 디비전".
         ["bossWedge"] = ("Wedge", "웨지", "Wedge"),
         ["bossWedgeLab"] = ("Wedge", "웨지", "Wedge"),
@@ -96,7 +93,7 @@ public sealed class EnemyNames(LocaleResolver locale, string lang)
     private string NameOf(string role)
     {
         if (Roles.TryGetValue(role, out var n)) return Pick(n);
-        // Black Division 모드(blackDivAssault·Ib·Breacher·Support·Lead)와 QuestBackport(bossBullyBlackDiv·pmcBotBlackDiv·blackDivision 등) 모두
+        // 바닐라(blackDivision·bossBullyBlackDiv·pmcBotBlackDiv 등)와 Black Division 모드(blackDivAssault·Ib·Breacher·Support·Lead) 모두
         if (role.Contains("BlackDiv", StringComparison.OrdinalIgnoreCase)) return Pick(BlackDivision);
         return locale.TryResolve($"QuestCondition/Elimination/Kill/BotRole/{role}")
             ?? locale.TryResolve($"ScavRole/{role}")

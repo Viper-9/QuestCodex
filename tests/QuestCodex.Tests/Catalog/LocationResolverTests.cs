@@ -51,7 +51,7 @@ public class LocationResolverTests
     private static QuestCondition Counter(params QuestConditionCounterCondition[] subs) => new()
     {
         Id = Id(2), ConditionType = "CounterCreator", DynamicLocale = false,
-        Counter = new QuestConditionCounter { Conditions = [.. subs] },
+        Counter = new QuestConditionCounter { Id = "c", Conditions = [.. subs] },
     };
 
     private static QuestConditionCounterCondition Sub(string type, string? target = null, List<string>? zoneIds = null) => new()
@@ -86,6 +86,20 @@ public class LocationResolverTests
         Assert.Equal("bigmap", only.Map);
         Assert.Equal([Fuel4Customs], only.Points);
         Assert.Empty(warnings);
+    }
+
+    /// <summary>SPT 5.0: 설치·마커 목표는 zoneId 대신 zoneIds 배열을 쓴다. 여러 개면 그중 한 곳이면 된다(BP Depot 연료 4곳).</summary>
+    [Theory]
+    [InlineData("PlaceBeacon")]
+    [InlineData("LeaveItemAtLocation")]
+    public void Plant_objective_uses_every_zone_in_zone_ids(string type)
+    {
+        var (a, b) = (new MapPoint(1, 0, 1), new MapPoint(2, 0, 2));
+        var c = new QuestCondition { Id = Id(1), ConditionType = type, DynamicLocale = false, ZoneIds = ["fuel1", "fuel2 "] };
+
+        var only = Assert.Single(Resolver(Table(("bigmap", "fuel1", a), ("bigmap", "fuel2", b))).Resolve(c, "bigmap", [], "q"));
+
+        Assert.Equal([a, b], only.Points);
     }
 
     [Fact]

@@ -142,7 +142,9 @@ public sealed class LocationResolver
         {
             case "PlaceBeacon":
             case "LeaveItemAtLocation":
+                // SPT 5.0 은 zoneIds 배열(그중 한 곳이면 된다), 일부 퀘스트와 4.1 형식의 모드는 zoneId 하나를 쓴다.
                 ids.Add((c.ZoneId ?? "", AreaKind.None));
+                ids.AddRange((c.ZoneIds ?? []).Select(z => (z ?? "", AreaKind.None)));
                 break;
             // 바닐라는 CounterCreator 안에만 두지만, 모드는 최상위에도 쓴다(Icebreaker "배에 선을 대다" 차단기 수리 fix_element_*).
             case "VisitPlace":

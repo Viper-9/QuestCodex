@@ -61,7 +61,7 @@
 모드 퀘스트 존(WTT `CustomQuestZones`)과 퀘스트 아이템 위치(looseLoot)는 서버가 실행 중에 직접 읽으므로 갱신할 필요가 없다.
 
 1. **갱신이 필요한지 확인**: 새 SPT 데이터로 루트에서 `dotnet test`를 돌린다.
-   - `VanillaSmokeTests.Vanilla_catalog_has_quest_locations`가 실패하면 못 찾는 존 목록이 위 "남은 존"과 달라졌다는 뜻이다.
+   - `VanillaSmokeTests.Vanilla_catalog_has_quest_locations`가 실패하면 못 찾는 존 목록이 `tests/QuestCodex.Tests/Smoke/missing-zones.txt` 와 달라졌다는 뜻이다. 탈출구는 같은 폴더의 `missing-exits.txt`.
    - 서버 로그의 `questZoneNotFound` 경고 수가 늘어난 것으로도 알 수 있다.
 2. **어느 맵인지 확인**: `node tools/zone-dump/check-coverage.js tools/zone-dump/dumps`
    - 빠진 존마다 `퀘스트 이름 [퀘스트 맵]`이 나온다. 맵이 `아무 지역`·`Transition`이면 존 ID와 같은 퀘스트의 다른 목표로 맵을 짐작한다.
@@ -74,7 +74,7 @@
    - 새 덤프 파일로 `tools/zone-dump/dumps/`의 같은 이름 파일을 교체한다.
    - `node tools/zone-dump/build-snapshot.js tools/zone-dump/dumps server/Data/quest-zones.json "EFT <클라이언트 버전>"`을 실행한다(덤프 폴더 전체를 다시 읽는다). 네 번째 인자로 모드 폴더(`…/SPT_Runtime/user/mods`)를 넘기면 WTT 모드 존 복사본을 그 기준으로 거른다.
    - `check-coverage.js`를 다시 돌려 빠진 존이 줄었는지 확인한다.
-5. **기대값과 문서 갱신**: 위 "남은 존" 표, `VanillaSmokeTests`의 `remaining` 목록, 이 README 상단의 수집일·클라이언트 버전·맵 표를 함께 고친다. 그다음 `dotnet test` → 배포.
+5. **기대값과 문서 갱신**: 위 "남은 존" 표, `tests/QuestCodex.Tests/Smoke/`의 `missing-zones.txt`·`missing-exits.txt`, 이 README 상단의 수집일·클라이언트 버전·맵 표를 함께 고친다. 그다음 `dotnet test` → 배포.
 
 주의: 맵이 개편되어 **존 위치만 옮겨지고 ID는 그대로**인 경우는 테스트로 잡히지 않는다. 패치 노트에 맵 개편이 있으면 그 맵은 테스트 결과와 상관없이 다시 덤프한다.
 

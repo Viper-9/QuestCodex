@@ -11,14 +11,13 @@ namespace QuestCodex.Catalog.Prep;
 public sealed class PrepParser(LocaleResolver locale, Func<string, string> itemName, Func<string, string?> itemParent)
 {
     /// <summary>
-    /// 로케일에 이름이 없는 맵 변종 → 이름을 빌려 올 본 맵의 로케일 키(대소문자 그대로). 라이브 EFT 의 어두운 연구소(laboratory_dark)와
-    /// 그라운드 제로 시작 구역(Sandbox_start)은 4.1.5 로케일에 없어, 모드(QuestBackport 등)가 조건에 넣으면 키가 그대로 보였다.
-    /// 본 맵과 같이 나열되면 같은 이름이라 하나로 합쳐진다.
+    /// 맵 키 그대로는 로케일에 이름이 없는 맵 → 이름이 있는 로케일 키(대소문자 그대로). SPT 5.0 의 연구소는 키가 "Laboratory" 이고,
+    /// 터미널은 로케이션 ID 이름만 있다. 같은 이름의 변종(laboratory_dark 등)과 같이 나열되면 하나로 합쳐진다.
     /// </summary>
     private static readonly Dictionary<string, string> NameFallback = new(StringComparer.OrdinalIgnoreCase)
     {
-        ["laboratory_dark"] = "laboratory",
-        ["sandbox_start"] = "Sandbox",
+        ["laboratory"] = "Laboratory",
+        ["terminal"] = "65cc8f81a9aac3e77d0cfd3e Name",
     };
 
     private static readonly HashSet<string> HiddenMaps = new(StringComparer.OrdinalIgnoreCase) { "develop" };

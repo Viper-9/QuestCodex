@@ -74,6 +74,19 @@ describe('sourcePath', () => {
     expect(sourcePath(cat, progress({ T: qp('Locked') }), src('T')).blockReason).toEqual({ kind: 'unknownLock', questId: 'T' })
   })
 
+  it('5-1. 카탈로그에 없는 선행은 서버의 잠김 사유로 충족 여부를 안다', () => {
+    const cat = catalog([quest('A', { requirements: [after('hidden', 'Success')] }), quest('T', { requirements: [after('A', 'Success')] })])
+    // 끝냈으면 사유에 없다 — 수락한 퀘스트도 마찬가지
+    for (const a of [qp('Started'), qp('Locked', [{ kind: 'level', need: 99, compare: '>=', current: 1 }])]) {
+      const met = sourcePath(cat, progress({ A: a, T: locked }), src('T'))
+      expect(met.state).toBe('reachable')
+      expect(met.steps.map((s) => s.questId)).toEqual(['A', 'T'])
+    }
+
+    const waiting = qp('Locked', [{ kind: 'quest', questId: 'hidden', needStatuses: ['Success'], currentStatus: 'Locked' }])
+    expect(sourcePath(cat, progress({ A: waiting, T: locked }), src('T')).blockReason).toEqual({ kind: 'unknownLock', questId: 'hidden' })
+  })
+
   it('6. started 보상은 목표를 수락만 해도 해금', () => {
     const cat = catalog([quest('T')])
     expect(sourcePath(cat, progress({ T: qp('Started') }), src('T', { phase: 'started' })).state).toBe('unlocked')
