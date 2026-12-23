@@ -39,7 +39,6 @@ export function useKappaDialogs(
       lockedDoors={catalog.lockedDoors}
       exits={catalog.exits}
       bosses={catalog.bosses}
-      mapVariants={catalog.mapVariants}
       onClose={() => setMapId(null)}
     />
   </>

@@ -21,7 +21,6 @@ public static class BriefingBuilder
 
         var lang = catalog.Lang;
         var names = RaidNeeds.NameOrderFor(lang);
-        var index = mapIndex.WithVariants(catalog.MapVariants);
         var inventory = progress.Inventory;
         var entries = RaidPlan.RaidEntries(catalog, progress);
         var finds = RaidFinds.Rows(catalog, progress, inventory, names);
@@ -36,11 +35,11 @@ public static class BriefingBuilder
         {
             var brief = RaidPlan.MapBrief(entries, tab.Key, inventory);
             var plan = RaidPlan.RaidMapPlan(brief.Here, tab.Key, names);
-            var folder = index.FolderFor(tab.Key);
+            var folder = mapIndex.FolderFor(tab.Key);
             return new BriefingMap(
                 tab.Key,
                 RaidPlan.LocationIds(tab.Key, serverMaps),
-                BriefingText.MapName(tab.Key, catalog.MapVariants, lang),
+                BriefingText.MapName(tab.Key, lang),
                 tab.Count,
                 folder is not null,
                 folder,

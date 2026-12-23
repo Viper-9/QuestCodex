@@ -135,9 +135,11 @@ public class VanillaSmokeTests
         ];
         Assert.Equal(remaining.ToHashSet(), notFound);
 
-        // 잠긴 문(06 스펙): 모든 문의 열쇠가 실제 아이템 이름으로 풀린다(tpl 그대로 남은 것 0개). 아이스브레이커는 모드 맵이라
-        // 열쇠도 모드 아이템이다 — 바닐라 DB 에는 이름이 없다(11 스펙).
-        var doors = catalog.LockedDoors.Where(kv => kv.Key != "icebreaker").SelectMany(kv => kv.Value).ToList();
+        // 잠긴 문(06 스펙): 모든 문의 열쇠가 실제 아이템 이름으로 풀린다(tpl 그대로 남은 것 0개). 아이스브레이커 열쇠와 인터체인지
+        // 확장 구역 키카드 하나는 5.0 에서 생긴 아이템이라 4.1 DB 에 없다. 5.0 데이터로 바꾸면 이 예외를 지운다.
+        const string expandedInterchangeKeycard = "68cc09872bdcc15c010c2668";
+        var doors = catalog.LockedDoors.Where(kv => kv.Key != "icebreaker").SelectMany(kv => kv.Value)
+            .Where(d => d.KeyTpl != expandedInterchangeKeycard).ToList();
         Assert.Equal(34, catalog.LockedDoors["bigmap"].Count);
         Assert.All(doors, d => Assert.NotEqual(d.KeyTpl, d.KeyName));
         Assert.Contains(catalog.LockedDoors["laboratory"], d => d.Kind == "keycard");

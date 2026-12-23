@@ -28,7 +28,7 @@ public static class RaidPlan
     public static readonly IReadOnlyList<string> MapOrder =
     [
         "bigmap", "factory4_day", "woods", "shoreline", "interchange", "rezervbase",
-        "lighthouse", "tarkovstreets", "sandbox", "laboratory", "labyrinth",
+        "lighthouse", "tarkovstreets", "sandbox", "laboratory", "labyrinth", "icebreaker",
     ];
 
     // 같은 맵의 변종(야간 공장, 고레벨 그라운드 제로 등)은 한 탭으로 묶는다.

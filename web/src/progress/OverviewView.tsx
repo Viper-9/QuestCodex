@@ -286,7 +286,6 @@ function QuestTable({ catalog, progress, lookup, traderOrder, highlight }: Quest
         lockedDoors={catalog.lockedDoors}
         exits={catalog.exits}
         bosses={catalog.bosses}
-        mapVariants={catalog.mapVariants}
         onClose={() => setMapId(null)}
       />
     </section>

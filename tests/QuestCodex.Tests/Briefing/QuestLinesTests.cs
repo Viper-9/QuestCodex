@@ -52,14 +52,11 @@ public class QuestLinesTests
     }
 
     [Fact]
-    public void MapName_by_language_variant_and_unknown_key()
+    public void MapName_by_language_and_unknown_key()
     {
-        var none = new Dictionary<string, string>();
-        Assert.Equal("세관", BriefingText.MapName("bigmap", none, "kr"));
-        Assert.Equal("Таможня", BriefingText.MapName("bigmap", none, "ru"));
-        Assert.Equal("Customs", BriefingText.MapName("bigmap", none, "jp"));
-        Assert.Equal("확장된 인터체인지", BriefingText.MapName("interchange", new Dictionary<string, string> { ["interchange"] = "manimal" }, "kr"));
-        Assert.Equal("인터체인지", BriefingText.MapName("interchange", new Dictionary<string, string> { ["interchange"] = "other" }, "kr"));
-        Assert.Equal("modmap", BriefingText.MapName("modmap", none, "kr"));
+        Assert.Equal("세관", BriefingText.MapName("bigmap", "kr"));
+        Assert.Equal("Таможня", BriefingText.MapName("bigmap", "ru"));
+        Assert.Equal("Customs", BriefingText.MapName("bigmap", "jp"));
+        Assert.Equal("modmap", BriefingText.MapName("modmap", "kr"));
     }
 }

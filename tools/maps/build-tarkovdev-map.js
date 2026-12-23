@@ -1,33 +1,30 @@
-// Dev tool: builds a map variant folder from tarkov.dev (09 spec) — used for the expanded Interchange that
-// ManimalInterchange swaps in, since tarkov.dev already draws the live 1.x Interchange.
+// Dev tool: replaces a map folder with the tarkov.dev drawing, for maps whose live 1.x version DynamicMaps did not have
+// when build-maps.js last ran (Interchange).
 //   tarkov-dev-svg-maps/<Map>.svg (one file, one <g id> per floor) -> one SVG per floor, shared <style>/<defs> kept
 //   tarkov-dev src/data/maps.json (bounds, floor extents)            -> map.json in the same shape as build-maps.js
 //   tarkov-dev-svg-maps/LICENSE.md                                   -> copied as Shebuka-LICENSE.md
 // Splitting the floors is the only change to the drawing (recorded in THIRD_PARTY_NOTICES).
-// Run it after build-maps.js, which wipes the maps folder: it adds each variant folder and marks it in index.json
-// (variants: { <variant id>: <folder> } on the vanilla entry), which the web picks when the server reports the mod.
+// Run it after build-maps.js, which wipes the maps folder and writes the index.json entry this map keeps using.
 // Calibration fixes found by checking dumped doors/zones against the drawing go in OVERRIDES so a rebuild keeps them.
 // Usage: node build-tarkovdev-map.js <tarkov-dev-svg-maps clone> <tarkov-dev clone> [outDir]
 const fs = require('fs')
 const path = require('path')
 const { execSync } = require('child_process')
 
-const VARIANTS = [
+const MAPS = [
   {
-    out: 'interchange-manimal',
-    variant: 'manimal', // server MapVariantDetector id
-    baseKey: 'interchange',
+    out: 'interchange',
     svg: 'Interchange.svg',
     tarkovDevKey: 'interchange',
-    displayName: 'Interchange (Expanded, TarkovDev)',
+    displayName: 'Interchange (TarkovDev)',
     internalNames: ['Interchange'],
     filePrefix: 'Interchange',
   },
 ]
 
-// Per-variant tweaks applied after reading tarkov.dev's numbers. Empty until a measured offset needs fixing.
+// Per-map tweaks applied after reading tarkov.dev's numbers. Empty until a measured offset needs fixing.
 const OVERRIDES = {
-  'interchange-manimal': {},
+  interchange: {},
 }
 
 const [svgRepo, devRepo] = process.argv.slice(2)
@@ -85,7 +82,7 @@ const maps = JSON.parse(fs.readFileSync(path.join(devRepo, 'src/data/maps.json')
 const svgCommit = commitOf(svgRepo)
 const devCommit = commitOf(devRepo)
 
-for (const v of VARIANTS) {
+for (const v of MAPS) {
   const entry = maps.flatMap((m) => m.maps).find((m) => m.key === v.tarkovDevKey && m.svgPath)
   if (!entry) throw new Error(`no svg map ${v.tarkovDevKey} in tarkov-dev maps.json`)
   const svg = fs.readFileSync(path.join(svgRepo, v.svg), 'utf8')
@@ -136,11 +133,5 @@ for (const v of VARIANTS) {
   }
   fs.writeFileSync(path.join(dir, 'map.json'), JSON.stringify(def, null, 2) + '\n')
   fs.copyFileSync(path.join(svgRepo, 'LICENSE.md'), path.join(dir, 'Shebuka-LICENSE.md'))
-  const indexFile = path.join(outRoot, 'index.json')
-  const index = JSON.parse(fs.readFileSync(indexFile, 'utf8'))
-  const base = index.maps.find((m) => m.key === v.baseKey)
-  if (!base) throw new Error(`index.json has no ${v.baseKey}`)
-  base.variants = { ...base.variants, [v.variant]: v.out }
-  fs.writeFileSync(indexFile, JSON.stringify(index, null, 2) + '\n')
   console.log(`${v.out}: ${layers.length} floors, bounds x ${imageBounds.min.x}..${imageBounds.max.x} z ${imageBounds.min.z}..${imageBounds.max.z}`)
 }

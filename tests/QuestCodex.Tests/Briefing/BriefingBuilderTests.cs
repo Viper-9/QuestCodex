@@ -14,14 +14,14 @@ public class BriefingBuilderTests
         { "maps": [
           { "key": "factory4_day", "internalNames": ["factory4_day", "factory4_night"] },
           { "key": "woods", "internalNames": ["Woods"] },
-          { "key": "interchange", "internalNames": ["Interchange"], "variants": { "manimal": "interchange-manimal" } }
+          { "key": "interchange", "internalNames": ["Interchange"] }
         ] }
         """;
 
     private static readonly MapPoint P0 = new(1, 2, 3);
 
     // 공장: 퀘스트 a(주간·야간 같은 점 + 카운터), 퀘스트 c(좌표 없음). 삼림: 설치·장비·특수. 맵 없음: 퀘스트 any.
-    private static BriefingResponse Build(string lang = "kr", SortedDictionary<string, string>? variants = null)
+    private static BriefingResponse Build(string lang = "kr")
     {
         var a = Quest("a", [
             Obj("a1", "VisitPlace", Prep(mapKeys: ["factory4_day"]), text: "Visit A",
@@ -40,7 +40,7 @@ public class BriefingBuilderTests
         {
             ["factory4_day"] = [new MapExit("Gate 3", "Gate 3", "pmc", P0, null, null, null, null)],
             ["factory4_night"] = [new MapExit("Gate 3", "Gate 3", "pmc", P0, null, null, null, null), new MapExit("Med Tent", "Med Tent", "pmc", new(5, 0, 5), null, null, null, null)],
-            ["icebreaker"] = [],
+            ["modmap"] = [],
         };
         var doors = new SortedDictionary<string, List<LockedDoor>>(StringComparer.Ordinal)
         {
@@ -48,7 +48,7 @@ public class BriefingBuilderTests
             ["factory4_night"] = [new LockedDoor("key1", "Key 1", "door", P0)],
         };
         var traders = new SortedDictionary<string, CatalogTrader>(StringComparer.Ordinal) { ["prapor"] = new("prapor", "프라퍼", null, true) };
-        var cat = B.Catalog([a, c, w, any, hand], lang, exits, doors, variants, traders);
+        var cat = B.Catalog([a, c, w, any, hand], lang, exits, doors, traders);
         var prog = B.Progress(new()
         {
             ["a"] = Qp("Started", new() { ["a1"] = Op(0, null), ["a2"] = Op(2, 5) }),
@@ -74,20 +74,13 @@ public class BriefingBuilderTests
     public void Maps_follow_web_tab_order_with_location_ids_names_and_folders()
     {
         var r = Build();
-        Assert.Equal(RaidPlan.MapOrder.Append("icebreaker"), r.Maps.Select(m => m.Key));
+        Assert.Equal(RaidPlan.MapOrder.Append("modmap"), r.Maps.Select(m => m.Key));
         var factory = Map(r, "factory4_day");
         Assert.Equal(["factory4_day", "factory4_night"], factory.LocationIds);
         Assert.Equal(("공장", 3, true, "factory4_day"), (factory.Name, factory.Count, factory.HasMap, factory.MapFolder));
         Assert.Equal((false, (string?)null), (Map(r, "bigmap").HasMap, Map(r, "bigmap").MapFolder));
-        Assert.Equal("아이스브레이커", Map(r, "icebreaker").Name);   // 서버에만 있는 모드 맵도 탭이 생긴다
-    }
-
-    [Fact]
-    public void Variant_changes_name_and_folder()
-    {
-        var r = Build(variants: new(StringComparer.Ordinal) { ["interchange"] = "manimal" });
-        var ic = Map(r, "interchange");
-        Assert.Equal(("확장된 인터체인지", "interchange-manimal"), (ic.Name, ic.MapFolder));
+        Assert.Equal("아이스브레이커", Map(r, "icebreaker").Name);
+        Assert.Equal("modmap", Map(r, "modmap").Name);   // 서버에만 있는 모드 맵도 탭이 생긴다
     }
 
     [Fact]

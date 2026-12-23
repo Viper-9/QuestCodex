@@ -375,7 +375,7 @@ const def = {
   source: `re3mr Icebreaker 2D map v0.8 (tarkov.dev/maps/icebreaker-2d.jpg, sha256 ${sha.slice(0, 12)}), decks traced by QuestCodex`,
 }
 fs.writeFileSync(path.join(out, 'map.json'), JSON.stringify(def, null, 2) + '\n')
-fs.copyFileSync(path.join(outRoot, 'interchange-manimal', 'Shebuka-LICENSE.md'), path.join(out, 're3mr-LICENSE.md'))
+fs.copyFileSync(path.join(outRoot, 'interchange', 'Shebuka-LICENSE.md'), path.join(out, 're3mr-LICENSE.md'))
 
 const indexFile = path.join(outRoot, 'index.json')
 const index = JSON.parse(fs.readFileSync(indexFile, 'utf8'))
@@ -386,13 +386,13 @@ console.log(`wrote ${out} and the index entry`)
 
 if (checkDir) writeChecks(checkDir)
 
-// Overlay PNGs: each deck's palette crop with the points whose height falls in that deck. Red = mod looseLoot,
+// Overlay PNGs: each deck's palette crop with the points whose height falls in that deck. Red = SPT 5.0 looseLoot,
 // yellow = dumped doors, cyan = dumped zones / exits. Also prints how many points land on the ship per deck.
 function writeChecks(dir) {
   const { PNG } = require('pngjs')
   const repo = path.resolve(__dirname, '../..')
-  const mods = process.env.SPT_MODS ?? 'F:/SPT4.1.2/SPT_Runtime/user/mods'
-  const loot = JSON.parse(fs.readFileSync(path.join(mods, 'ManimalIcebreaker/db/looseLoot.json'), 'utf8'))
+  const data = process.env.SPT_DATA ?? 'F:/SPT5.0/SPT_Runtime/SPT_Data/database'
+  const loot = JSON.parse(fs.readFileSync(path.join(data, 'locations/icebreaker/looseLoot.json'), 'utf8'))
     .spawnpoints.map((s) => ({ ...s.template.Position, kind: 'loot' }))
   const dump = JSON.parse(fs.readFileSync(path.join(repo, 'tools/zone-dump/dumps/icebreaker.json'), 'utf8'))
   const P = (p, kind) => ({ x: p.X, y: p.Y, z: p.Z, kind })

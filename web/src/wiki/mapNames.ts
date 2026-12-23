@@ -1,7 +1,7 @@
 import type { T, UiKey } from '../i18n/index'
 
 const MAP_NAMES = new Set([
-  'bigmap', 'factory4_day', 'sandbox', 'interchange', 'interchange-manimal', 'laboratory', 'labyrinth',
+  'bigmap', 'factory4_day', 'sandbox', 'interchange', 'laboratory', 'labyrinth',
   'lighthouse', 'rezervbase', 'shoreline', 'tarkovstreets', 'woods', 'icebreaker',
 ])
 

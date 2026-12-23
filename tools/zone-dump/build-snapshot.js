@@ -3,10 +3,8 @@
   // Mod zones the dump picked up are dropped: the server reads them from each mod's WTT CustomQuestZones files at runtime.
   // Locked doors: only Door and KeycardDoor (same set DynamicMaps shows; containers, trunks and switches are dropped),
   // plus the Icebreaker's keypad, explosive and frozen hatch doors (11 spec §3; type Keypad / Explosive / Hatch).
-  // Map variants (09 spec): dumps/variants/<variant>/<map>.json are scenes a map-replacing mod swaps in (ManimalInterchange).
-  // They go under "variants" and the server swaps a whole map for them only when that mod is loaded.
   // Exits (10 spec): positions and English names come from exits/tarkovdev-exits.json (tools/maps/fetch-tarkovdev-exits.js),
-  // not from the dumps. tarkov.dev draws the live (expanded) Interchange, so a variant gets the same exits as vanilla.
+  // not from the dumps.
   // A dump from plugin 0.0.4+ carries Exits/Transits; such a map uses the dump positions instead (Lighthouse: the live game
   // moved two exits and removed the taxi V-Ex, so tarkov.dev is wrong or silent there). Names still come from tarkov.dev.
   // Usage: node build-snapshot.js [dumpDir] [outFile] [collectedWith] [modsDir]
@@ -21,10 +19,11 @@
   
   const round = (n) => Math.round(n * 100) / 100
   const DOOR_TYPES = new Set(['Door', 'KeycardDoor'])
-  // ManimalIcebreaker doors that open without a key (11 spec §3); the dump plugin 0.0.6 picks them up by Id or by
-  // object name. Keypad codes: the fixed ones in the mod's icebreaker_passcodes.json (the rest are random per raid).
-  const SZ1_CHARGE = '69a0174087a75d2cbd0842e8' // IcebreakerChainDoor.ChargeTpls[0]
-  const GAS_TORCH = '9a449693dff5334122ed7388' // BlowtorchIds.Tpl
+  // Icebreaker doors that open without a key (11 spec §3); the dump plugin 0.0.6 picks them up by Id or by object name.
+  // Fixed keypad code: SPT 5.0 globals.json PasscodeSettings, list Icebreaker_passcode_quest_01.
+  // Which door takes which code or tool still comes from the 4.1 dump: check it in game when re-dumping on 5.0.
+  const SZ1_CHARGE = '69a0174087a75d2cbd0842e8' // SZ-1 explosive charge
+  const GAS_TORCH = '67ab3d4b83869afd170fdd3f' // BBQ-S43 gas torch
   const KEYLESS_DOORS = {
     door_Icebreaker_Indoor_01_00001: { type: 'Keypad' },
     door_Icebreaker_Indoor_01_00008: { type: 'Keypad' },
@@ -40,8 +39,8 @@
   const NAMED_DOORS = {
     INTERACTIVE_Icebreaker_exterior_hatchway_door_frozen: { type: 'Hatch', key: GAS_TORCH },
   }
-  // Quest switches (dump plugin 0.0.7): ManimalIcebreaker's client mod completes these VisitPlace targets by repairing a
-  // breaker panel (IcebreakerPanelRepair.Panels), not by entering a zone, so the panel position stands in for the zone.
+  // Quest switches (dump plugin 0.0.7): these targets are completed by repairing a breaker panel, not by entering a zone,
+  // so the panel position stands in for the zone.
   const SWITCH_ZONES = {
     switch_Icebreaker_Design_Stuff_00004: 'fix_element_one',
     switch_Icebreaker_Design_Stuff_00003: 'fix_element_02',
@@ -73,7 +72,7 @@
     [map, map.replace(/_high$/, '')].some((m) => (wtt.get(`${m}|${id}`) ?? []).some((w) => Math.hypot(w.x - pos.X, w.z - pos.Z) < 1))
   let modCopies = 0
   
-  // Zones and doors of every <map>.json directly in dir (subfolders such as variants/ are not read here).
+  // Zones and doors of every <map>.json directly in dir.
   function collect(dir) {
   const zones = {}
   const doors = {}
@@ -123,8 +122,8 @@
   
   // Live-removed exits have no tarkov.dev name and no SPT locale entry either.
   const EXIT_NAMES = { ' V-Ex_light': 'Road to Military Base V-Ex' }
-  // Dumped exits whose tarkov.dev entry has another key. The Icebreaker helicopter trigger sits 1000 m under the ship
-  // until the flare is shot, so its height comes from tarkov.dev too (x, z match the dump).
+  // Dumped scene names whose server exit (and tarkov.dev entry) has another key. The Icebreaker helicopter trigger sits
+  // 1000 m under the ship until the flare is shot, so its height comes from tarkov.dev too (x, z match the dump).
   const EXIT_ALIASES = { icebreaker: { Icebreaker_Exit_Heli: 'Heli' } }
 
   // tarkov.dev positions are the trigger collider's centre, so the dump uses the same point (falls back to the transform).
@@ -142,7 +141,7 @@
       if (!e.Name || exits.some((x) => x.key === e.Name)) continue
       const alias = (exitsByMap[map]?.exits ?? []).find((x) => x.key === aliases[e.Name])
       const pos = centre(e)
-      if (alias) exits.push({ key: e.Name, name: alias.name, ...pos, y: alias.y })
+      if (alias) exits.push({ key: alias.key, name: alias.name, ...pos, y: alias.y })
       else exits.push({ key: e.Name, name: named[e.Name] ?? EXIT_NAMES[e.Name] ?? e.Name.trim(), ...pos })
     }
     const transits = (dump.Transits ?? []).filter((t) => t.Id >= 0).map((t) => ({ id: String(t.Id), ...centre(t) }))
@@ -172,85 +171,58 @@
     }]
   }
   
-  // Stable key order so regenerating produces a readable diff. pad indents a block nested under "variants".
-function render({ zones, doors, exits }, pad) {
-  const lines = [`${pad}  "zones": {`]
+  // Stable key order so regenerating produces a readable diff.
+function render({ zones, doors, exits }) {
+  const lines = [`  "zones": {`]
   const maps = Object.keys(zones).sort()
   maps.forEach((map, i) => {
-    lines.push(`${pad}    ${JSON.stringify(map)}: {`)
+    lines.push(`    ${JSON.stringify(map)}: {`)
     const ids = Object.keys(zones[map]).sort()
     ids.forEach((id, j) => {
       const comma = j < ids.length - 1 ? ',' : ''
-      lines.push(`${pad}      ${JSON.stringify(id)}: ${JSON.stringify(zones[map][id])}${comma}`)
+      lines.push(`      ${JSON.stringify(id)}: ${JSON.stringify(zones[map][id])}${comma}`)
     })
-    lines.push(`${pad}    }${i < maps.length - 1 ? ',' : ''}`)
+    lines.push(`    }${i < maps.length - 1 ? ',' : ''}`)
   })
-  lines.push(`${pad}  },`, `${pad}  "doors": {`)
+  lines.push(`  },`, `  "doors": {`)
   const doorMaps = Object.keys(doors).sort()
   doorMaps.forEach((map, i) => {
     // Sorted by key, then position, so regenerating produces a stable diff.
     const list = doors[map].sort((a, b) => a.key.localeCompare(b.key) || a.x - b.x || a.z - b.z)
-    lines.push(`${pad}    ${JSON.stringify(map)}: [`)
-    list.forEach((d, j) => lines.push(`${pad}      ${JSON.stringify(d)}${j < list.length - 1 ? ',' : ''}`))
-    lines.push(`${pad}    ]${i < doorMaps.length - 1 ? ',' : ''}`)
+    lines.push(`    ${JSON.stringify(map)}: [`)
+    list.forEach((d, j) => lines.push(`      ${JSON.stringify(d)}${j < list.length - 1 ? ',' : ''}`))
+    lines.push(`    ]${i < doorMaps.length - 1 ? ',' : ''}`)
   })
-  lines.push(`${pad}  },`, `${pad}  "exits": {`)
+  lines.push(`  },`, `  "exits": {`)
   const exitMaps = Object.keys(exits).sort()
   exitMaps.forEach((map, i) => {
-    lines.push(`${pad}    ${JSON.stringify(map)}: {`)
+    lines.push(`    ${JSON.stringify(map)}: {`)
     for (const part of ['exits', 'transits']) {
       const list = exits[map][part]
-      lines.push(`${pad}      ${JSON.stringify(part)}: [`)
-      list.forEach((e, j) => lines.push(`${pad}        ${JSON.stringify(e)}${j < list.length - 1 ? ',' : ''}`))
-      lines.push(`${pad}      ]${part === 'exits' ? ',' : ''}`)
+      lines.push(`      ${JSON.stringify(part)}: [`)
+      list.forEach((e, j) => lines.push(`        ${JSON.stringify(e)}${j < list.length - 1 ? ',' : ''}`))
+      lines.push(`      ]${part === 'exits' ? ',' : ''}`)
     }
-    lines.push(`${pad}    }${i < exitMaps.length - 1 ? ',' : ''}`)
+    lines.push(`    }${i < exitMaps.length - 1 ? ',' : ''}`)
   })
-  lines.push(`${pad}  }`)
+  lines.push(`  }`)
   return lines
 }
 
-const summary = (label, { zones, doors, exits }) => {
+const summary = ({ zones, doors, exits }) => {
   const maps = Object.keys(zones)
   const total = maps.reduce((n, m) => n + Object.keys(zones[m]).length, 0)
   const doorTotal = Object.values(doors).reduce((n, list) => n + list.length, 0)
   const exitTotal = Object.values(exits).reduce((n, e) => n + e.exits.length, 0)
   const transitTotal = Object.values(exits).reduce((n, e) => n + e.transits.length, 0)
-  return `${label}: ${maps.length} maps, ${total} zone ids, ${doorTotal} locked doors, ${exitTotal} exits, ${transitTotal} transits`
+  return `${maps.length} maps, ${total} zone ids, ${doorTotal} locked doors, ${exitTotal} exits, ${transitTotal} transits`
 }
-
-// tarkov.dev draws the expanded Interchange; exits that only exist in the expanded area stay out of the vanilla map
-// (the variant keeps them). Path to River sits east of the vanilla map's edge.
-const EXPANDED_ONLY = { interchange: ['shopping_sniper_exit'] }
-const vanillaExits = Object.fromEntries(Object.entries(exitsByMap).map(([m, e]) =>
-  [m, { ...e, exits: e.exits.filter((x) => !(EXPANDED_ONLY[m] ?? []).includes(x.key)) }]))
-// A variant only swaps the maps it dumped, so it carries exits for those maps alone.
-const exitsFor = (maps) => Object.fromEntries(Object.entries(exitsByMap).filter(([m]) => maps.includes(m)))
 
 const dumped = collect(dumpDir)
-const vanilla = { zones: dumped.zones, doors: dumped.doors, exits: { ...vanillaExits, ...dumped.dumpedExits } }
-const variantsDir = path.join(dumpDir, 'variants')
-const variants = (fs.existsSync(variantsDir) ? fs.readdirSync(variantsDir) : [])
-  .filter((v) => fs.statSync(path.join(variantsDir, v)).isDirectory())
-  .sort()
-  .map((v) => {
-    const data = collect(path.join(variantsDir, v))
-    return [v, { zones: data.zones, doors: data.doors, exits: { ...exitsFor(Object.keys(data.zones)), ...data.dumpedExits } }]
-  })
-
-const lines = ['{', `  "collectedWith": ${JSON.stringify(collectedWith)},`, ...render(vanilla, '')]
-if (variants.length > 0) {
-  lines[lines.length - 1] += ','
-  lines.push('  "variants": {')
-  variants.forEach(([v, data], i) => {
-    lines.push(`    ${JSON.stringify(v)}: {`, ...render(data, '    '), `    }${i < variants.length - 1 ? ',' : ''}`)
-  })
-  lines.push('  }')
-}
-lines.push('}', '')
+const snapshot = { zones: dumped.zones, doors: dumped.doors, exits: { ...exitsByMap, ...dumped.dumpedExits } }
+const lines = ['{', `  "collectedWith": ${JSON.stringify(collectedWith)},`, ...render(snapshot), '}', '']
 
 fs.mkdirSync(path.dirname(outFile), { recursive: true })
 fs.writeFileSync(outFile, lines.join('\n'))
 console.log(`wrote ${outFile} (${modCopies} mod zone copies dropped)`)
-console.log(summary('vanilla', vanilla))
-for (const [v, data] of variants) console.log(summary(`variant ${v}`, data))
+console.log(summary(snapshot))

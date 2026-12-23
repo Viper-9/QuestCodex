@@ -89,7 +89,7 @@ public class QuestZoneSnapshotTests
         Assert.Equal([new MapPoint(1, 2, 3)], snapshot.Zones["tarkovstreets"]["two_boxes"]);
     }
 
-    private const string VariantJson = """
+    private const string ExitsJson = """
         { "collectedWith": "x",
           "zones": {
             "interchange": { "moved": [{ "x": 274, "y": 22, "z": 14, "sx": 2, "sz": 2 }], "gone": [{ "x": 1, "y": 1, "z": 1 }] },
@@ -98,17 +98,13 @@ public class QuestZoneSnapshotTests
           "exits": {
             "interchange": { "exits": [{ "key": "SE Exfil", "name": "Emercom Checkpoint", "x": -321.56, "y": 24.18, "z": 266.74 }],
                              "transits": [{ "id": "6", "x": 280.26, "y": 23.28, "z": 435.08 }] },
-            "woods": { "exits": [{ "key": "Outskirts", "name": "Outskirts", "x": 1, "y": 1, "z": 1 }], "transits": [] } },
-          "variants": { "manimal": {
-            "zones": { "interchange": { "moved": [{ "x": 429, "y": 28, "z": 125 }], "new_zone": [{ "x": 530, "y": 32, "z": 82 }] } },
-            "doors": { "interchange": [{ "key": "k2", "type": "Door", "x": -379, "y": 2, "z": -207 }] },
-            "exits": { "interchange": { "exits": [{ "key": "shopping_sniper_exit", "name": "Path to River (Flare)", "x": 2, "y": 2, "z": 2 }], "transits": [] } } } } }
+            "woods": { "exits": [{ "key": "Outskirts", "name": "Outskirts", "x": 1, "y": 1, "z": 1 }], "transits": [] } } }
         """;
 
     [Fact]
     public void Exits_and_transits_are_parsed()
     {
-        var snapshot = QuestZoneSnapshot.Parse(VariantJson);
+        var snapshot = QuestZoneSnapshot.Parse(ExitsJson);
 
         var interchange = snapshot.Exits["interchange"];
         Assert.Equal(new SnapshotExit("SE Exfil", "Emercom Checkpoint", new MapPoint(-321.56, 24.18, 266.74)), Assert.Single(interchange.Exits));
@@ -119,67 +115,28 @@ public class QuestZoneSnapshotTests
     public void Snapshot_without_exits_has_none()
         => Assert.Empty(QuestZoneSnapshot.Parse("""{ "collectedWith": "x", "zones": {} }""").Exits);
 
+    /// <summary>인터체인지는 라이브 1.x 확장 씬 하나뿐이다: 동쪽으로 190m 옮겨진 존과 확장 구역에만 있는 존·탈출구가 들어 있다.</summary>
     [Fact]
-    public void Active_variant_replaces_the_exits_too()
-    {
-        var snapshot = QuestZoneSnapshot.Parse(VariantJson).WithVariants(new Dictionary<string, string> { ["interchange"] = "manimal" });
-
-        Assert.Equal(["shopping_sniper_exit"], snapshot.Exits["interchange"].Exits.Select(e => e.Key));
-        Assert.Equal(["Outskirts"], snapshot.Exits["woods"].Exits.Select(e => e.Key));
-    }
-
-    [Fact]
-    public void Variants_are_parsed_but_not_applied_without_an_active_mod()
-    {
-        var snapshot = QuestZoneSnapshot.Parse(VariantJson);
-
-        Assert.Single(snapshot.Variants);
-        Assert.Same(snapshot, snapshot.WithVariants(new Dictionary<string, string>()));
-        Assert.Equal(274, snapshot.Zones["interchange"]["moved"][0].X);
-        Assert.Equal("k1", snapshot.Doors["interchange"][0].KeyTpl);
-    }
-
-    /// <summary>
-    /// 확장 인터체인지: 맵 하나를 통째로 바꾼다. 옮겨진 존은 새 좌표, 변형에 없는 존은 바닐라로 돌아가지 않고 빠지고,
-    /// 변형 존에 크기가 없으면 바닐라 영역도 남지 않는다. 다른 맵은 그대로.
-    /// </summary>
-    [Fact]
-    public void Active_variant_replaces_the_whole_map()
-    {
-        var snapshot = QuestZoneSnapshot.Parse(VariantJson).WithVariants(new Dictionary<string, string> { ["interchange"] = "manimal" });
-
-        var interchange = snapshot.Zones["interchange"];
-        Assert.Equal([new MapPoint(429, 28, 125)], interchange["moved"]);
-        Assert.True(interchange.ContainsKey("new_zone"));
-        Assert.False(interchange.ContainsKey("gone"));
-        Assert.False(snapshot.Areas.ContainsKey("interchange"));
-        Assert.Equal(["k2"], snapshot.Doors["interchange"].Select(d => d.KeyTpl));
-        Assert.Equal(5, snapshot.Zones["woods"]["w"][0].X);
-    }
-
-    [Fact]
-    public void Unknown_variant_or_map_keeps_vanilla()
-    {
-        var snapshot = QuestZoneSnapshot.Parse(VariantJson);
-
-        Assert.Same(snapshot, snapshot.WithVariants(new Dictionary<string, string> { ["interchange"] = "other" }));
-        Assert.Same(snapshot, snapshot.WithVariants(new Dictionary<string, string> { ["woods"] = "manimal" }));
-    }
-
-    [Fact]
-    public void Bundled_snapshot_carries_the_expanded_interchange_variant()
+    public void Bundled_snapshot_has_the_live_interchange()
     {
         var path = Path.Combine(AppContext.BaseDirectory, "Data", "quest-zones.json");
-        var snapshot = QuestZoneSnapshot.Parse(File.ReadAllText(path));
+        var json = File.ReadAllText(path);
+        var snapshot = QuestZoneSnapshot.Parse(json);
 
-        var vanilla = snapshot.Zones["interchange"]["place_WARBLOOD_04_2"][0];
-        var expanded = snapshot.WithVariants(new Dictionary<string, string> { ["interchange"] = "manimal" });
-        var moved = expanded.Zones["interchange"]["place_WARBLOOD_04_2"][0];
+        Assert.True(snapshot.Zones["interchange"]["place_WARBLOOD_04_2"][0].X > 400);
+        Assert.True(snapshot.Zones["interchange"].ContainsKey("shorl_exit_sniper_opt"));
+        Assert.Contains(snapshot.Exits["interchange"].Exits, e => e.Key == "shopping_sniper_exit");
+        Assert.DoesNotContain("\"variants\"", json);
+    }
 
-        // 2026-10-03 확장 덤프: 바닐라 퀘스트 존이 동쪽 확장 구역으로 190m 옮겨졌다
-        Assert.True(Math.Abs(moved.X - vanilla.X) > 100, $"{vanilla} -> {moved}");
-        Assert.True(expanded.Zones["interchange"].ContainsKey("shorl_exit_sniper_opt"));
-        Assert.False(snapshot.Zones["interchange"].ContainsKey("shorl_exit_sniper_opt"));
+    /// <summary>탈출구 키는 씬 오브젝트 이름이 아니라 SPT 5.0 서버(base.exits)의 이름이어야 카탈로그와 이어진다.</summary>
+    [Fact]
+    public void Bundled_icebreaker_exit_uses_the_server_key()
+    {
+        var path = Path.Combine(AppContext.BaseDirectory, "Data", "quest-zones.json");
+        var exits = QuestZoneSnapshot.Parse(File.ReadAllText(path)).Exits["icebreaker"].Exits;
+
+        Assert.Equal(["Heli"], exits.Select(e => e.Key));
     }
 
     [Fact]

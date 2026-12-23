@@ -140,7 +140,6 @@ export function WikiPage({ catalog, route }: WikiPageProps) {
         lockedDoors={catalog.lockedDoors}
         exits={catalog.exits}
         bosses={catalog.bosses}
-        mapVariants={catalog.mapVariants}
         onClose={() => setMapId(null)}
       />
     </div>

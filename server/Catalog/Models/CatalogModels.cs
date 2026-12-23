@@ -207,8 +207,6 @@ public sealed record Catalog(
     SortedDictionary<string, string> ItemCategoryOf,
     /// <summary>map 키 → 잠긴 문. 퀘스트와 무관하게 맵마다 한 번만 싣는다(위치정보 팝업의 잠긴 문 토글).</summary>
     SortedDictionary<string, List<LockedDoor>> LockedDoors,
-    /// <summary>map 키 → 활성 지도 변형 ID(맵 교체 모드가 로드됐을 때만, 예: interchange → manimal). 웹이 maps/index.json 의 변형 폴더를 고른다.</summary>
-    SortedDictionary<string, string> MapVariants,
     /// <summary>map 키 → 탈출구·환승. 잠긴 문처럼 맵마다 한 번만 싣는다(지도의 탈출구 토글).</summary>
     SortedDictionary<string, List<MapExit>> Exits,
     /// <summary>아이템 tpl → 주로 나오는 곳(컨테이너·봇). Collector 제출 아이템만(12 kappa-loot-sources 스펙).</summary>

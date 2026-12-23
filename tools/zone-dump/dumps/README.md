@@ -21,7 +21,7 @@
 | `tarkovstreets.json` | Streets | 104 | 89 | 2 | 54 | 63 |
 | `woods.json` | Woods | 158 | 64 | 1 | 96 | 4 |
 | `shoreline.json` | Shoreline | 142 | 71 | 0 | 61 | 38 |
-| `interchange.json` | Interchange | 63 | 33 | 0 | 22 | 101 |
+| `interchange.json` | Interchange(확장 구역 포함, 아래 참고) | 93 | 61 | 0 | - | 100 |
 | `lighthouse.json` | Lighthouse | 180 | 72 | 2 | 80 | 26 |
 | `laboratory.json` | Labs | 58 | 13 | 0 | 1 | 16 |
 | `labyrinth.json` | Labyrinth | 8 | 8 | 0 | 1 | 18 |
@@ -32,18 +32,12 @@
 
 대조: `node tools/zone-dump/check-coverage.js tools/zone-dump/dumps`
 
-## 지도 변형 덤프 `variants/` (09 스펙)
+## 4.1 에서 모드로 뜬 두 맵
 
-맵을 통째로 바꾸는 모드를 깐 상태로 뜬 덤프다. `build-snapshot.js`가 스냅샷의 `variants.<변형>`에 넣고, 서버는 **그 모드가 로드됐을 때만** 해당 맵의 존·문을 통째로 이것으로 바꾼다. 바닐라 덤프(위 표)와 섞지 않는다.
+인터체인지와 아이스브레이커 덤프는 2026-10-03 SPT 4.1.5 에서 라이브 1.x 씬을 가져온 모드(ManimalInterchange 1.0.8, ManimalIcebreaker)를 깔고 뜬 것이다. SPT 5.0 부터 두 맵 모두 바닐라라서 변형 구분 없이 기본 덤프로 쓴다. 5.0 에서 다시 덤프하면 이 파일을 교체한다.
 
-| 파일 | 모드 | 수집일 | 덤프 존(모드 포함) | 스냅샷 존 ID | 잠긴 오브젝트 |
-|---|---|---|---|---|---|
-| `variants/manimal/interchange.json` | ManimalInterchange 1.0.8(`Mode: test`, 씬 `SourceBuild 1.1.5.47242`) | 2026-10-03 | 93 | 61 | 100 |
-
-- 바닐라 인터체인지(33개)에 없는 존 28개가 늘었고, 바닐라에만 있는 존은 없다. 새 존은 라이브 1.x 존(`ny25_*`, `taah_*`, `batya_*`, `shop_*_hide`, `shorl_exit_*` 등)이다.
-- 바닐라 퀘스트가 쓰는 `place_WARBLOOD_04_2`가 확장 씬에서 190m 옮겨졌다((274, 15) → (429, 125)).
-- `q14_10_kill_ice`(ManimalIcebreaker 퀘스트)는 확장 씬에만 있다.
-- 모드가 정식판으로 바뀌어 씬이 달라지면 다시 덤프한다. 절차는 바닐라와 같고, 결과 파일만 이 폴더에 둔다.
+- 옛 4.1 바닐라 인터체인지 덤프(존 33개)는 `legacy/4.1` 브랜치에 있다.
+- 아이스브레이커 문마다 필요한 코드·도구(`build-snapshot.js` 의 `KEYLESS_DOORS`, `NAMED_DOORS`)는 5.0 게임 안에서 아직 확인하지 않았다.
 
 ## 남은 존 (2026-10-01 기준, 461개 중 457개 확보)
 

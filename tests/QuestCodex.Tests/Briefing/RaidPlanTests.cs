@@ -147,8 +147,8 @@ public class RaidPlanTests
         Assert.Equal(new MapTab("bigmap", 0), tabs[0]);
         Assert.Equal(2, tabs.Single(t => t.Key == "woods").Count);
         Assert.Equal(new MapTab("modmap", 1), RaidPlan.MapTabs([e[0] with { Maps = ["modmap"] }])[^1]);
-        var withServer = RaidPlan.MapTabs(e, ["icebreaker", "factory4_night", "sandbox_high"]);
-        Assert.Equal(new MapTab("icebreaker", 0), withServer[^1]);
+        var withServer = RaidPlan.MapTabs(e, ["modmap", "factory4_night", "sandbox_high"]);
+        Assert.Equal(new MapTab("modmap", 0), withServer[^1]);
         Assert.Equal(tabs.Count + 1, withServer.Count);
     }
 

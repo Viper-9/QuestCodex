@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-  <!-- In-game hotkey that opens QuestCodex in an Anvil-WebOverlay window, or the browser without it. -->
+  <!-- In-game hotkey that opens QuestCodex in the browser. -->
   <PropertyGroup>
     <AssemblyName>QuestCodex.Overlay</AssemblyName>
     <RootNamespace>QuestCodex.Overlay</RootNamespace>
@@ -20,8 +20,10 @@
     <Reference Include="UnityEngine.InputLegacyModule"><HintPath>$(Managed)\UnityEngine.InputLegacyModule.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="BepInEx"><HintPath>$(SptRoot)\BepInEx\core\BepInEx.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="spt-common"><HintPath>$(SptRoot)\BepInEx\plugins\spt\spt-common.dll</HintPath><Private>false</Private></Reference>
-    <!-- Soft dependency: compiled against, never shipped. Only WebOverlayGate may name its types. -->
+    <!-- Soft dependency: compiled against, never shipped. Only WebOverlayGate may name its types.
+         Commented out until Anvil-WebOverlay supports SPT 5.0 (see OverlayPlugin.cs).
     <Reference Include="Anvil-WebOverlay"><HintPath>$(SptRoot)\BepInEx\plugins\Anvil-WebOverlay\Anvil-WebOverlay.dll</HintPath><Private>false</Private></Reference>
+    -->
   </ItemGroup>
 
   <!-- Keeps the BepInPlugin version on the single <Version> in Directory.Build.props. -->

@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import type { Catalog, ObjectivePrep } from '../api/catalog'
 import type { Holding, ProfileProgress } from '../api/progress'
 import { cls } from '../cls'
-import type { T, UiKey } from '../i18n/index'
+import type { T } from '../i18n/index'
 import { useT } from '../i18n/I18nContext'
 import { navigate } from '../shell/router'
 import type { NameLookup } from '../wiki/derive'
@@ -10,7 +10,7 @@ import { formatInt, formatObjective, lineText } from '../wiki/format'
 import { distinctNames, exitText, optionText, prepCount } from '../wiki/prep'
 import { QuestPrepDialog } from '../wiki/QuestPrepDialog'
 import { objectiveColor } from '../wiki/mapProjection'
-import { mapName as wikiMapName } from '../wiki/mapNames'
+import { mapName } from '../wiki/mapNames'
 import { dedupeRows, entryPlace, groupByQuest, orderRaidQuests, mapBrief, mapTabs, missing, placeFinds, raidEntries, raidFinds, raidMapPlan, type NeedRow, type PlacedRow, type RuleRow, type RaidEntry } from './derive'
 import { Counter, ItemName, QuestLink } from './parts'
 import { RaidMap } from './RaidMap'
@@ -22,19 +22,6 @@ interface RaidViewProps {
   lookup: NameLookup
   /** ?map= — 없거나 모르는 값이면 할 일이 있는 첫 맵 */
   map: string | null
-}
-
-/** 번역이 있는 지도 변형(09 스펙) — i18n 키는 map.name.<맵 키>-<변형 ID>, 위치정보 팝업 탭 이름(변형 폴더 키)과 같다 */
-const VARIANT_NAMES = new Set(['interchange-manimal'])
-
-/**
- * 탭 이름. 위치정보 팝업 탭과 같은 이름(wiki/mapNames — 번역이 없는 모드 맵은 키 그대로).
- * 맵 교체 모드가 로드된 서버(catalog.mapVariants)면 변형 이름("확장된 인터체인지").
- */
-function mapName(key: string, t: T, variants: Record<string, string> | undefined): string {
-  const variant = variants?.[key] && `${key}-${variants[key]}`
-  if (variant && VARIANT_NAMES.has(variant)) return t(`map.name.${variant}` as UiKey)
-  return wikiMapName(key, t)
 }
 
 /** 레이드 준비 — 맵 브리핑(B1~B6) + 위치 지도. 지도 번호는 퀘스트 단위라 "이 맵" 목록 줄에도 같은 번호를 붙인다. */
@@ -61,7 +48,7 @@ export function RaidView({ catalog, progress, inventory, lookup, map }: RaidView
             aria-pressed={x.key === selected}
             onClick={() => { setHot(null); navigate('progress', 'raid', { map: x.key }) }}
           >
-            {mapName(x.key, t, catalog.mapVariants)} <span className="qc-map__n">{x.count}</span>
+            {mapName(x.key, t)} <span className="qc-map__n">{x.count}</span>
           </button>
         ))}
       </div>
@@ -70,7 +57,7 @@ export function RaidView({ catalog, progress, inventory, lookup, map }: RaidView
         {/* 이 맵 / 모든 맵을 카드로 나눈다 — 한 카드 안 소제목으로는 경계가 잘 안 보인다는 피드백 */}
         <div className="qc-raid__main">
           <section className="qc-card">
-            <h3 className="qc-card__h">{t('raid.todo', { map: mapName(selected, t, catalog.mapVariants) })}</h3>
+            <h3 className="qc-card__h">{t('raid.todo', { map: mapName(selected, t) })}</h3>
             {brief.here.length === 0 && <p className="qc-muted">{t('raid.nothing')}</p>}
             <QuestGroups entries={brief.here} all={entries} map={selected} lookup={lookup} onOpenPrep={setPrepId} numbers={plan.numbers} hot={hot} onHot={setHot} />
           </section>
@@ -82,8 +69,8 @@ export function RaidView({ catalog, progress, inventory, lookup, map }: RaidView
           )}
           {/* 오른쪽 칸이 길어 왼쪽 아래가 비므로 거기에 두고, 스크롤해도 따라오게 sticky(progress.css) */}
           <RaidMap
-            map={selected} mapLabel={mapName(selected, t, catalog.mapVariants)} plan={plan} lockedDoors={catalog.lockedDoors} mapExits={catalog.exits} mapBosses={catalog.bosses}
-            mapVariants={catalog.mapVariants} hot={hot} onHot={setHot}
+            map={selected} mapLabel={mapName(selected, t)} plan={plan} lockedDoors={catalog.lockedDoors} mapExits={catalog.exits} mapBosses={catalog.bosses}
+            hot={hot} onHot={setHot}
           />
         </div>
 
@@ -103,7 +90,7 @@ export function RaidView({ catalog, progress, inventory, lookup, map }: RaidView
 
           <section className="qc-card">
             <h3 className="qc-card__h">{t('raid.find')}</h3>
-            <FindGroups finds={finds} catalog={catalog} mapLabel={t('raid.findMap', { map: mapName(selected, t, catalog.mapVariants) })} />
+            <FindGroups finds={finds} catalog={catalog} mapLabel={t('raid.findMap', { map: mapName(selected, t) })} />
           </section>
 
           <section className="qc-card">

@@ -13,21 +13,21 @@ public static class BriefingText
         ["en"] = new(StringComparer.Ordinal)
         {
             ["bigmap"] = "Customs", ["factory4_day"] = "Factory", ["sandbox"] = "Ground Zero", ["interchange"] = "Interchange",
-            ["interchange-manimal"] = "Interchange (Expanded)", ["laboratory"] = "The Lab", ["labyrinth"] = "The Labyrinth",
+            ["laboratory"] = "The Lab", ["labyrinth"] = "The Labyrinth",
             ["lighthouse"] = "Lighthouse", ["rezervbase"] = "Reserve", ["shoreline"] = "Shoreline",
             ["tarkovstreets"] = "Streets of Tarkov", ["woods"] = "Woods", ["icebreaker"] = "Icebreaker",
         },
         ["kr"] = new(StringComparer.Ordinal)
         {
             ["bigmap"] = "세관", ["factory4_day"] = "공장", ["sandbox"] = "그라운드 제로", ["interchange"] = "인터체인지",
-            ["interchange-manimal"] = "확장된 인터체인지", ["laboratory"] = "연구소", ["labyrinth"] = "The Labyrinth",
+            ["laboratory"] = "연구소", ["labyrinth"] = "The Labyrinth",
             ["lighthouse"] = "등대", ["rezervbase"] = "리저브", ["shoreline"] = "해안가",
             ["tarkovstreets"] = "타르코프 시내", ["woods"] = "삼림", ["icebreaker"] = "아이스브레이커",
         },
         ["ru"] = new(StringComparer.Ordinal)
         {
             ["bigmap"] = "Таможня", ["factory4_day"] = "Завод", ["sandbox"] = "Эпицентр", ["interchange"] = "Развязка",
-            ["interchange-manimal"] = "Развязка (расширенная)", ["laboratory"] = "Лаборатория", ["labyrinth"] = "Лабиринт",
+            ["laboratory"] = "Лаборатория", ["labyrinth"] = "Лабиринт",
             ["lighthouse"] = "Маяк", ["rezervbase"] = "Резерв", ["shoreline"] = "Берег",
             ["tarkovstreets"] = "Улицы Таркова", ["woods"] = "Лес", ["icebreaker"] = "Ледокол",
         },
@@ -35,13 +35,8 @@ public static class BriefingText
 
     private static Dictionary<string, string> NamesFor(string lang) => MapNames.GetValueOrDefault(lang) ?? MapNames["en"];
 
-    // 탭 이름. 맵 교체 모드가 깔려 있으면 변형 이름("확장된 인터체인지")을 쓰고, 번역이 없는 모드 맵은 키를 그대로 쓴다.
-    public static string MapName(string key, IReadOnlyDictionary<string, string> variants, string lang)
-    {
-        var names = NamesFor(lang);
-        if (variants.TryGetValue(key, out var v) && names.TryGetValue($"{key}-{v}", out var variantName)) return variantName;
-        return names.GetValueOrDefault(key, key);
-    }
+    // 탭 이름. 번역이 없는 맵(모드 맵 등)은 키를 그대로 쓴다.
+    public static string MapName(string key, string lang) => NamesFor(lang).GetValueOrDefault(key, key);
 
     // 웹 사전의 raid.objCount
     public static string ObjectiveCount(int n, string lang) => lang switch

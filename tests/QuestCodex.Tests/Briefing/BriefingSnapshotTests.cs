@@ -10,6 +10,7 @@ using CatalogModel = QuestCodex.Catalog.Models.Catalog;
 namespace QuestCodex.Tests.Briefing;
 
 // 바닐라 녹화 데이터(web/fixtures/vanilla, gitignore 대상)로 브리핑 응답을 만들어 스냅샷과 비교한다.
+// 스냅샷 폴더는 legacy/4.1 의 briefing/ 과 따로 둔다. git 밖에 있어 두 브랜치가 같은 파일을 보기 때문이다.
 // 녹화가 없으면 VanillaSmokeTests 처럼 그냥 넘어간다. 스냅샷이 없으면 새로 만들고 통과시킨다.
 // QUESTCODEX_UPDATE_SNAPSHOTS=1 이면 스냅샷을 다시 쓰는데, 응답 형식을 일부러 바꿨을 때만 쓰고 그 전에 diff 를 꼭 확인한다.
 public class BriefingSnapshotTests
@@ -58,7 +59,7 @@ public class BriefingSnapshotTests
         if (briefing is null) return; // 녹화 없으면 건너뜀
 
         var json = JsonSerializer.Serialize(briefing, SnapshotJson).ReplaceLineEndings("\n") + "\n";
-        var path = Path.Combine(FixtureDir!, "briefing", $"{profileId}.{lang}.json");
+        var path = Path.Combine(FixtureDir!, "briefing-5.0", $"{profileId}.{lang}.json");
         if (!File.Exists(path) || Environment.GetEnvironmentVariable("QUESTCODEX_UPDATE_SNAPSHOTS") == "1")
         {
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);

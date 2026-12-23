@@ -1,6 +1,8 @@
 // Adapted from examples/WebOverlayGate.cs in Anvil-WebOverlay, MIT License, Copyright (c) 2026 maschine.
 // https://github.com/maschine34675/WebOverlay - rules in its docs/SOFT-DEPENDENCY.md.
 
+// Commented out until Anvil-WebOverlay supports SPT 5.0 (see OverlayPlugin.cs).
+/*
 using System;
 using System.Runtime.CompilerServices;
 using BepInEx.Configuration;
@@ -123,3 +125,4 @@ internal static class WebOverlayGate
         _overlay = null;
     }
 }
+*/

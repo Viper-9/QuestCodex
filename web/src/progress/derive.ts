@@ -200,7 +200,7 @@ export function filterNeedRows(
 /** 맵 탭 순서. 키는 feature/quest-map 과 같은 locations 폴더 키 — 표시 이름은 i18n map.name.<key> */
 export const MAP_ORDER: readonly string[] = [
   'bigmap', 'factory4_day', 'woods', 'shoreline', 'interchange', 'rezervbase',
-  'lighthouse', 'tarkovstreets', 'sandbox', 'laboratory', 'labyrinth',
+  'lighthouse', 'tarkovstreets', 'sandbox', 'laboratory', 'labyrinth', 'icebreaker',
 ]
 
 /** 같은 맵의 변종(주간·야간 공장, 그라운드 제로 저레벨·고레벨, 시작 구역)은 한 탭 */
@@ -423,8 +423,8 @@ export interface MapTab {
 
 /**
  * 알려진 맵은 항상(0 이어도) 고정 순서로, 모르는 맵(모드 맵)은 뒤에 이름순. 모드 맵은 목표가 있거나 서버에 그 맵이 있으면
- * (serverMaps — catalog.exits 키, 모드가 로케이션을 추가한 서버만 생긴다) 보여 준다: 아이스브레이커 모드를 깔았으면 할 퀘스트가
- * 없어도 지도·탈출구를 보려고 탭이 있어야 한다.
+ * (serverMaps — catalog.exits 키, 모드가 로케이션을 추가한 서버만 생긴다) 보여 준다. 할 퀘스트가 없어도 지도·탈출구를
+ * 보려고 탭이 있어야 한다.
  */
 export function mapTabs(entries: RaidEntry[], serverMaps: Iterable<string> = []): MapTab[] {
   const counts = new Map<string, number>()
