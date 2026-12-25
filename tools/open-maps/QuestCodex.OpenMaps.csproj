@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- 개발 전용 서버 모드. 배포 zip 에 넣지 않는다. -->
+  <PropertyGroup>
+    <AssemblyName>QuestCodex.OpenMaps</AssemblyName>
+    <RootNamespace>QuestCodex.OpenMaps</RootNamespace>
+    <Version>0.0.3</Version>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="SPTushonka.Common" Version="5.0.0" />
+    <PackageReference Include="SPTushonka.DI" Version="5.0.0" />
+    <PackageReference Include="SPTushonka.Server.Core" Version="5.0.0" />
+  </ItemGroup>
+
+</Project>
