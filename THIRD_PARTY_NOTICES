@@ -72,7 +72,9 @@ Redistributed in wwwroot/maps/<map>/*.svg
   drawing itself is unchanged.
 
   Terminal (wwwroot/maps/terminal/) is Terminal.svg from tarkov-dev-svg-maps
-  (commit 5a8b611), taken unmodified from SPT-DynamicMaps (commit 45d3171).
+  (commit 5a8b611), taken from SPT-DynamicMaps (commit 45d3171). QuestCodex
+  removed the water and the drop shadow; the modification is not made or
+  endorsed by Shebuka, and the file stays under CC BY-NC-SA 4.0.
 
   The Icebreaker decks (wwwroot/maps/icebreaker/) are adapted from re3mr's 2D Icebreaker map
   (https://reemr.se/, version 0.8, as published at
@@ -82,7 +84,7 @@ Redistributed in wwwroot/maps/<map>/*.svg
   under CC BY-NC-SA 4.0 like the original (re3mr-LICENSE.md in that folder)
   and are not made or endorsed by re3mr.
 
-  Apart from that split and the Icebreaker tracing, QuestCodex ships these files unmodified, as separate files, each map folder
+  Apart from that split, the Terminal changes and the Icebreaker tracing, QuestCodex ships these files unmodified, as separate files, each map folder
   alongside its original license file (Shebuka-LICENSE*.md or
   acidphantasm-LICENSE.md, re3mr-LICENSE.md). The quest map popup credits the author, modifier
   and license of the map it shows. These files are not covered by LICENSE and
