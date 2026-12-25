@@ -20,7 +20,10 @@ const want = (zoneId, quest) => {
 }
 for (const quest of Object.values(quests)) {
   for (const c of quest.conditions?.AvailableForFinish ?? []) {
-    if (c.conditionType === 'PlaceBeacon' || c.conditionType === 'LeaveItemAtLocation') want(c.zoneId, quest)
+    if (c.conditionType === 'PlaceBeacon' || c.conditionType === 'LeaveItemAtLocation') {
+      want(c.zoneId, quest)
+      for (const z of c.zoneIds ?? []) want(z, quest) // SPT 5.0
+    }
     if (c.conditionType !== 'CounterCreator') continue
     for (const s of c.counter?.conditions ?? []) {
       if (s.conditionType === 'VisitPlace' || s.conditionType === 'LaunchFlare') want(s.target, quest)

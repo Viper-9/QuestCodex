@@ -136,7 +136,7 @@ public class VanillaSmokeTests
         var supplyPlans = catalog.Quests["596a0e1686f7741ddf17dbee"].Objectives.First(o => o.ConditionType == "FindItem");
         Assert.NotEmpty(supplyPlans.Locations);
 
-        // 못 찾은 존은 Smoke/missing-zones.txt 와 같아야 한다. 5.0 맵을 재덤프하기 전까지 좌표가 없는 존 목록이다.
+        // 못 찾은 존은 Smoke/missing-zones.txt 와 같아야 한다. 5.0 전 맵 덤프에도 없는 존 목록이다.
         // 새로 빠지는 존이 생기면(스냅샷 누락, SPT 업데이트로 ID 변경) 여기서 드러난다. 재덤프로 확보하면 파일에서 지운다.
         var notFound = catalog.Warnings.Where(w => w.Code == WarningCodes.QuestZoneNotFound)
             .Select(w => w.Detail.Split('\'')[1]).ToHashSet();
@@ -150,7 +150,7 @@ public class VanillaSmokeTests
 
         // 구역 영역(08 스펙): 구역 처치와 신호탄 목표는 영역을, 설치 목표(BP 연료 확보)는 영역 없이 점만
         var favor = catalog.Quests["63966fe7ea74a47c2d3fc0e6"].Objectives.SelectMany(o => o.Locations).ToList();
-        Assert.Contains(favor, l => l.Map == "woods" && l.Areas.Any(a => a.SizeX == 400 && a.SizeZ == 400));
+        Assert.Contains(favor, l => l.Map == "woods" && l.Areas.Any(a => a.SizeX == 420.6 && a.SizeZ == 440));
         var payback = catalog.Quests["63966fd9ea19ac7ed845db30"].Objectives.SelectMany(o => o.Locations).ToList();
         Assert.Contains(payback, l => l.Areas.Count > 0);
         Assert.All(bpDepot.SelectMany(o => o.Locations), l => Assert.Empty(l.Areas));
@@ -162,7 +162,7 @@ public class VanillaSmokeTests
     }
 
     /// <summary>
-    /// 탈출구(10 스펙 §4): 실제 DB(allExtracts·secretExits·base.transits) + 동봉 스냅샷(tarkov.dev, 등대는 덤프). 모든 탈출구가
+    /// 탈출구(10 스펙 §4): 실제 DB(allExtracts·secretExits·base.transits) + 동봉 스냅샷(5.0 덤프). missing-exits.txt 말고는 모든 탈출구가
     /// 좌표를 가져야 한다. 경고가 생기면 SPT 업데이트로 키가 바뀌었거나 스냅샷 데이터가 빠진 것이다.
     /// </summary>
     [Fact]
@@ -207,7 +207,7 @@ public class VanillaSmokeTests
         var warnings = new List<CatalogWarning>();
         var exits = ExitBuilder.Build(snapshot.Exits, db, new LocaleResolver(en, en), tpl => tpl, warnings);
 
-        // 5.0 에서 세관·인터체인지 탈출구 이름이 바뀌었고 새 맵이 생겨 좌표가 없는 것들(재덤프 전까지). 그 밖의 맵은 전부 좌표가 있다.
+        // 5.0 덤프에도 없는 것은 인터체인지의 퀘스트용 비밀 탈출구 하나뿐이다.
         AssertMatchesList("missing-exits.txt", warnings.Select(w => w.Detail).ToHashSet());
         // 등대는 덤프 좌표: 라이브에서 없어진 택시 V-Ex 가 있고, 이름은 build-snapshot.js 의 EXIT_NAMES
         Assert.Contains(exits["lighthouse"], e => e is { Key: " V-Ex_light", Name: "Road to Military Base V-Ex", Kind: "pmc", Chance: 50 });

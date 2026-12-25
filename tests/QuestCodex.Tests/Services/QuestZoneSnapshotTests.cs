@@ -125,7 +125,7 @@ public class QuestZoneSnapshotTests
 
         Assert.True(snapshot.Zones["interchange"]["place_WARBLOOD_04_2"][0].X > 400);
         Assert.True(snapshot.Zones["interchange"].ContainsKey("shorl_exit_sniper_opt"));
-        Assert.Contains(snapshot.Exits["interchange"].Exits, e => e.Key == "shopping_sniper_exit");
+        Assert.Contains(snapshot.Exits["interchange"].Exits, e => e.Key == "ex_interchange_pmc_sniper");
         Assert.DoesNotContain("\"variants\"", json);
     }
 
@@ -137,6 +137,29 @@ public class QuestZoneSnapshotTests
         var exits = QuestZoneSnapshot.Parse(File.ReadAllText(path)).Exits["icebreaker"].Exits;
 
         Assert.Equal(["Heli"], exits.Select(e => e.Key));
+    }
+
+    /// <summary>
+    /// 5.0 덤프: 세관·인터체인지의 새 탈출구 키는 tarkov.dev 에 없어 SPT 로케일의 영어 이름을 쓴다. 시내 씬에는 같은 이름의
+    /// 안 쓰는 탈출구가 86~147m 떨어진 곳에 남아 있어, 그쪽 좌표를 고르면 안 된다.
+    /// </summary>
+    [Fact]
+    public void Bundled_exits_have_english_names_and_skip_unused_copies()
+    {
+        var path = Path.Combine(AppContext.BaseDirectory, "Data", "quest-zones.json");
+        var exits = QuestZoneSnapshot.Parse(File.ReadAllText(path)).Exits;
+
+        Assert.Equal("Dorms V-Ex", exits["bigmap"].Exits.Single(e => e.Key == "ex_customs_pmc_auto").Name);
+        Assert.Equal("Saferoom Exfil", exits["interchange"].Exits.Single(e => e.Key == "ex_interchange_pmc_saferoom").Name);
+        Assert.DoesNotContain(exits.Values.SelectMany(m => m.Exits), e => e.Name.StartsWith("ex_", StringComparison.Ordinal));
+
+        // 터미널은 씬에 탈출구가 없다. 빈 항목이 있으면 SPT 가 복사해 둔 그라운드 제로 탈출구들이 좌표 없음 경고로 나온다.
+        Assert.DoesNotContain("terminal", exits.Keys);
+
+        MapPoint Street(string key) => exits["tarkovstreets"].Exits.Single(e => e.Key == key).Position;
+        Assert.Equal(new MapPoint(-44.74, 11.04, -72.15), Street("E1"));
+        Assert.Equal(new MapPoint(312.74, 6.8, 405.96), Street("E4"));
+        Assert.Equal(new MapPoint(211.34, -8.16, 82.31), Street("E6"));
     }
 
     [Fact]

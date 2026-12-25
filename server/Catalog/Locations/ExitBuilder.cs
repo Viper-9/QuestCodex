@@ -65,14 +65,15 @@ public static class ExitBuilder
     /// <summary>
     /// SPT 는 같은 탈출구를 진영마다 다른 키로 두기도 한다(해안선 Road to Customs / Scav Road to Customs, 등대 Shorl_free /
     /// Shorl_free_scav, 세관 RUAF Roadblock / RUAF Roadblock_scav). 영문 이름이 같고 5m 안이면 공용 하나로 합친다 — 안 그러면
-    /// 아이콘이 겹쳐 나중에 그린 스캐브 것만 보인다. 남는 쪽은 PMC 행(조건·확률도 PMC 기준). 이름이 다르면(세관 Dorms V-Ex
-    /// 와 Old Road Gate) 같은 자리라도 별개 탈출구다.
+    /// 아이콘이 겹쳐 나중에 그린 스캐브 것만 보인다. PMC 키가 이미 공용이어도 합친다(5.0 세관
+    /// Railroad to Reserve). 남는 쪽은 PMC 행(조건·확률도 PMC 기준). 이름이 다르면(세관 Dorms V-Ex 와 Old Road Gate) 같은
+    /// 자리라도 별개 탈출구다.
     /// </summary>
     private static void MergeSidePairs(List<MapExit> list)
     {
         foreach (var scav in list.Where(e => e.Kind == "scav").ToList())
         {
-            var pmcIndex = list.FindIndex(e => e.Kind == "pmc" && e.Name == scav.Name
+            var pmcIndex = list.FindIndex(e => e.Kind is "pmc" or "shared" && e.Name == scav.Name
                 && Math.Sqrt(Math.Pow(e.Position.X - scav.Position.X, 2) + Math.Pow(e.Position.Z - scav.Position.Z, 2)) < 5);
             if (pmcIndex < 0) continue;
             list[pmcIndex] = list[pmcIndex] with { Kind = "shared" };

@@ -3,25 +3,25 @@
   // Mod zones the dump picked up are dropped: the server reads them from each mod's WTT CustomQuestZones files at runtime.
   // Locked doors: only Door and KeycardDoor (same set DynamicMaps shows; containers, trunks and switches are dropped),
   // plus the Icebreaker's keypad, explosive and frozen hatch doors (11 spec §3; type Keypad / Explosive / Hatch).
-  // Exits (10 spec): positions and English names come from exits/tarkovdev-exits.json (tools/maps/fetch-tarkovdev-exits.js),
-  // not from the dumps.
-  // A dump from plugin 0.0.4+ carries Exits/Transits; such a map uses the dump positions instead (Lighthouse: the live game
-  // moved two exits and removed the taxi V-Ex, so tarkov.dev is wrong or silent there). Names still come from tarkov.dev.
-  // Usage: node build-snapshot.js [dumpDir] [outFile] [collectedWith] [modsDir]
+  // Exits (10 spec): positions come from the dump (plugin 0.0.4+). English names come from exits/tarkovdev-exits.json
+  // (tools/maps/fetch-tarkovdev-exits.js), or from the SPT en locale for keys tarkov.dev does not have (SPT 5.0 renamed the
+  // Customs and Interchange exits). A map without a dump (sandbox_high) uses the tarkov.dev positions.
+  // Usage: node build-snapshot.js [dumpDir] [outFile] [collectedWith] [modsDir] [sptDatabaseDir]
   const fs = require('fs')
   const path = require('path')
   
   const root = path.resolve(__dirname, '../..')
   const dumpDir = process.argv[2] ?? path.join(__dirname, 'dumps')
   const outFile = process.argv[3] ?? path.join(root, 'server/Data/quest-zones.json')
-  const collectedWith = process.argv[4] ?? 'EFT 0.16.9.40743'
-  const modsDir = process.argv[5] ?? 'F:/SPT4.1.2/SPT_Runtime/user/mods'
+  const collectedWith = process.argv[4] ?? 'EFT 1.3.5.1.48982'
+  const modsDir = process.argv[5] ?? 'F:/SPT5.0/SPT_Runtime/user/mods'
+  const dbDir = process.argv[6] ?? 'F:/SPT5.0/SPT_Runtime/SPT_Data/database'
   
   const round = (n) => Math.round(n * 100) / 100
   const DOOR_TYPES = new Set(['Door', 'KeycardDoor'])
   // Icebreaker doors that open without a key (11 spec §3); the dump plugin 0.0.6 picks them up by Id or by object name.
   // Fixed keypad code: SPT 5.0 globals.json PasscodeSettings, list Icebreaker_passcode_quest_01.
-  // Which door takes which code or tool still comes from the 4.1 dump: check it in game when re-dumping on 5.0.
+  // The door ids are the same in the 5.0 dump; which door takes which code or tool is still unchecked in game.
   const SZ1_CHARGE = '69a0174087a75d2cbd0842e8' // SZ-1 explosive charge
   const GAS_TORCH = '67ab3d4b83869afd170fdd3f' // BBQ-S43 gas torch
   const KEYLESS_DOORS = {
@@ -115,16 +115,16 @@
       if (named) add(named.key, named.type, obj.Position)
     }
     if (list.length === 0) delete doors[map]
-    if (dump.Exits) dumpedExits[map] = exitsOfDump(dump)
+    // No entry for a map without exits (Terminal): the server would warn about every exit its database copied from another map.
+    if (dump.Exits?.length || dump.Transits?.length) dumpedExits[map] = exitsOfDump(dump)
   }
   return { zones, doors, dumpedExits }
   }
   
   // Live-removed exits have no tarkov.dev name and no SPT locale entry either.
   const EXIT_NAMES = { ' V-Ex_light': 'Road to Military Base V-Ex' }
-  // Dumped scene names whose server exit (and tarkov.dev entry) has another key. The Icebreaker helicopter trigger sits
-  // 1000 m under the ship until the flare is shot, so its height comes from tarkov.dev too (x, z match the dump).
-  const EXIT_ALIASES = { icebreaker: { Icebreaker_Exit_Heli: 'Heli' } }
+  const enLocale = JSON.parse(fs.readFileSync(path.join(dbDir, 'locales/global/en.json'), 'utf8'))
+  const unnamedExits = []
 
   // tarkov.dev positions are the trigger collider's centre, so the dump uses the same point (falls back to the transform).
   function exitsOfDump(dump) {
@@ -135,14 +135,20 @@
     }
     const map = dump.Location.toLowerCase()
     const named = tdNames[map] ?? {}
-    const aliases = EXIT_ALIASES[map] ?? {}
+    // One key can appear more than once: a pmc and a scav trigger side by side, or an unused leftover far away (Streets E1, E4
+    // and E6 have one 86-147 m off). Take the one tarkov.dev has, then an active one, then the first.
+    const pick = (rows) => {
+      const td = (exitsByMap[map]?.exits ?? []).find((x) => x.key === rows[0].Name)
+      if (!td) return rows.find((e) => e.Active) ?? rows[0]
+      const off = (e) => { const c = centre(e); return Math.hypot(c.x - td.x, c.y - td.y, c.z - td.z) }
+      return rows.reduce((best, e) => (off(e) < off(best) ? e : best))
+    }
     const exits = []
     for (const e of dump.Exits) {
       if (!e.Name || exits.some((x) => x.key === e.Name)) continue
-      const alias = (exitsByMap[map]?.exits ?? []).find((x) => x.key === aliases[e.Name])
-      const pos = centre(e)
-      if (alias) exits.push({ key: alias.key, name: alias.name, ...pos, y: alias.y })
-      else exits.push({ key: e.Name, name: named[e.Name] ?? EXIT_NAMES[e.Name] ?? e.Name.trim(), ...pos })
+      const name = named[e.Name] ?? EXIT_NAMES[e.Name] ?? enLocale[e.Name]
+      if (!name) unnamedExits.push(`${map}/${e.Name}`)
+      exits.push({ key: e.Name, name: name ?? e.Name.trim(), ...centre(pick(dump.Exits.filter((x) => x.Name === e.Name))) })
     }
     const transits = (dump.Transits ?? []).filter((t) => t.Id >= 0).map((t) => ({ id: String(t.Id), ...centre(t) }))
     exits.sort((a, b) => a.key.localeCompare(b.key))
@@ -226,3 +232,4 @@ fs.mkdirSync(path.dirname(outFile), { recursive: true })
 fs.writeFileSync(outFile, lines.join('\n'))
 console.log(`wrote ${outFile} (${modCopies} mod zone copies dropped)`)
 console.log(summary(snapshot))
+if (unnamedExits.length > 0) console.log(`exits without an English name: ${unnamedExits.join(', ')}`)
