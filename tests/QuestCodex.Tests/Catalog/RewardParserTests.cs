@@ -112,6 +112,18 @@ public class RewardParserTests
     }
 
     [Fact]
+    public void Achievement_reward_takes_its_name_from_the_locale()
+    {
+        // 업적 이름의 로케일 키는 아이템과 달리 소문자 "name" 이다
+        var none = new Dictionary<SPTarkov.Server.Core.Models.Common.MongoId, SPTarkov.Server.Core.Models.Eft.Common.Tables.TemplateItem>();
+        var locale = new LocaleResolver(new Dictionary<string, string> { ["ach-1 name"] = "길잡이" }, new Dictionary<string, string>());
+        var p = new RewardParser(new ItemCategorizer(none), locale, none);
+
+        Assert.Equal("길잡이", Assert.IsType<AchievementReward>(p.Parse(Reward(RewardType.Achievement, target: "ach-1"), [], "q")).Name);
+        Assert.Null(Assert.IsType<AchievementReward>(p.Parse(Reward(RewardType.Achievement, target: "ach-2"), [], "q")).Name);
+    }
+
+    [Fact]
     public void Unhandled_and_null_types_become_other()
     {
         var p = NewParser();

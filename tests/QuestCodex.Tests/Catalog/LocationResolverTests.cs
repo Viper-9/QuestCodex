@@ -113,15 +113,17 @@ public class LocationResolverTests
         Assert.Equal(["bigmap", "shoreline", "woods"], locations.Select(l => l.Map));
     }
 
-    [Fact]
-    public void Top_level_visit_place_resolves_its_target_zone()
+    /// <summary>쇄빙선 "Wiring the Vessel" 의 수리 목표: 4.1 모드는 최상위 VisitPlace, SPT 5.0 은 LocationTrigger 를 쓴다.</summary>
+    [Theory]
+    [InlineData("VisitPlace")]
+    [InlineData("LocationTrigger")]
+    public void Top_level_zone_target_resolves_its_zone(string type)
     {
-        // Icebreaker "Wiring the Vessel": VisitPlace as a top-level condition, not inside a CounterCreator
         var p = new MapPoint(-13.66, 17.18, 6.68);
         var resolver = Resolver(Table(("icebreaker", "fix_element_one", p)));
         var visit = new QuestCondition
         {
-            Id = Id(4), ConditionType = "VisitPlace", DynamicLocale = false, Target = new ListOrT<string>(null, "fix_element_one"),
+            Id = Id(4), ConditionType = type, DynamicLocale = false, Target = new ListOrT<string>(null, "fix_element_one"),
         };
         var warnings = new List<CatalogWarning>();
 

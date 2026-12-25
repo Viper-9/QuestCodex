@@ -234,6 +234,17 @@ describe('raidEntries 숨은 목표', () => {
   })
 })
 
+describe('raidEntries 장치 작동', () => {
+  it('LocationTrigger(쇄빙선 장비 수리)는 레이드 목표다', () => {
+    const wiring = quest('wiring', [
+      { ...obj('fix', 'LocationTrigger'), locations: [{ map: 'icebreaker', points: [{ x: 1, y: 2, z: 3 }] }] },
+      obj('report', 'HandoverItem'),
+    ], { locationKey: 'icebreaker' })
+    expect(raidEntries(catalog([wiring]), progress({ wiring: qp('Started') })).map((e) => [e.objective.conditionId, e.maps]))
+      .toEqual([['fix', ['icebreaker']]])
+  })
+})
+
 describe('raidEntries 퀘스트 아이템 찾기', () => {
   it('좌표가 있는 찾기만 아이템이 생기는 맵의 레이드 목표가 된다', () => {
     const db = quest('db', [

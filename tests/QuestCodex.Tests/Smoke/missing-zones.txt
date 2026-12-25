@@ -4,5 +4,6 @@ Check_cinema
 Infected_factory_visit_place
 Labs_transits
 bunker2
+exstract_blood
 infected_bots_visit_place
 infected_labs_visit_place

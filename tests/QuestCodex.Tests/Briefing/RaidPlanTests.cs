@@ -86,6 +86,19 @@ public class RaidPlanTests
     }
 
     [Fact]
+    public void RaidEntries_take_location_triggers()
+    {
+        var wiring = Quest("wiring", [
+            Obj("fix", "LocationTrigger", locations: At("icebreaker", 1, 2, 3)),
+            Obj("report", "HandoverItem"),
+        ], locationKey: "icebreaker");
+
+        var e = Assert.Single(RaidPlan.RaidEntries(B.Catalog([wiring]), B.Progress(new() { ["wiring"] = Qp("Started") })));
+
+        Assert.Equal(("fix", "icebreaker", false), (e.Objective.ConditionId, string.Join(",", e.Maps), e.Inferred));
+    }
+
+    [Fact]
     public void RaidEntries_take_quest_item_finds_on_the_map_where_the_item_spawns()
     {
         var db = Quest("db", [

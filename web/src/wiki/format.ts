@@ -115,7 +115,7 @@ export function formatReward(r: Reward, lookup: NameLookup, t: T): FormattedLine
     case 'skill':
       return plain(t('fmt.skill', { skill: r.skill, value: r.value }))
     case 'achievement':
-      return plain(t('fmt.achievement', { id: r.achievementId }))
+      return plain(t('fmt.achievement', { name: r.name ?? r.achievementId }))
     case 'other':
       return plain(r.rewardType, 'muted')
   }

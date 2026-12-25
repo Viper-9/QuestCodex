@@ -87,6 +87,7 @@ describe('formatReward (§4.2)', () => {
     expect(lineText(formatReward({ kind: 'experience', value: 1800 }, lookup, en))).toBe('Experience 1,800')
     expect(lineText(formatReward({ kind: 'skill', skill: 'Endurance', value: 100 }, lookup, ko))).toBe('Endurance +100')
     expect(lineText(formatReward({ kind: 'achievement', achievementId: '6512…' }, lookup, ko))).toBe('업적: 6512…')
+    expect(lineText(formatReward({ kind: 'achievement', achievementId: '6512…', name: '길잡이' }, lookup, ko))).toBe('업적: 길잡이')
   })
   it('other: rewardType 회색', () => {
     expect(formatReward({ kind: 'other', rewardType: 'StashRows' }, lookup, ko)).toEqual({ parts: [{ text: 'StashRows' }], tone: 'muted' })

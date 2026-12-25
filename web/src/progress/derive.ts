@@ -223,7 +223,7 @@ export function mapGroup(key: string): string | null {
  * 레이드 안에서 하는 목표. 제출(상인)·레벨·스킬 같은 것은 브리핑에 넣지 않는다.
  * 찾기는 정해진 자리에 생기는 퀘스트 아이템(좌표가 있는 것)만 넣고, 일반 아이템은 필요 아이템 화면에 둔다.
  */
-const RAID_TYPES = new Set(['CounterCreator', 'LeaveItemAtLocation', 'PlaceBeacon', 'VisitPlace'])
+const RAID_TYPES = new Set(['CounterCreator', 'LeaveItemAtLocation', 'PlaceBeacon', 'VisitPlace', 'LocationTrigger'])
 
 export function isRaidObjective(o: Objective): boolean {
   return RAID_TYPES.has(o.conditionType) || isQuestItemFind(o)

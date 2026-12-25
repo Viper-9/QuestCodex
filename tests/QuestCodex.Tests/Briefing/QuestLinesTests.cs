@@ -55,6 +55,7 @@ public class QuestLinesTests
     public void MapName_by_language_and_unknown_key()
     {
         Assert.Equal("세관", BriefingText.MapName("bigmap", "kr"));
+        Assert.Equal("미궁", BriefingText.MapName("labyrinth", "kr"));
         Assert.Equal("Таможня", BriefingText.MapName("bigmap", "ru"));
         Assert.Equal("Customs", BriefingText.MapName("bigmap", "jp"));
         Assert.Equal("modmap", BriefingText.MapName("modmap", "kr"));

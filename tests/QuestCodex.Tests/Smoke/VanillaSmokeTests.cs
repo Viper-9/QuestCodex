@@ -136,6 +136,11 @@ public class VanillaSmokeTests
         var supplyPlans = catalog.Quests["596a0e1686f7741ddf17dbee"].Objectives.First(o => o.ConditionType == "FindItem");
         Assert.NotEmpty(supplyPlans.Locations);
 
+        // Wiring the Vessel(쇄빙선): 수리 목표 3개(LocationTrigger)가 모두 쇄빙선 좌표를 가진다
+        var fixes = catalog.Quests["69e5583240c3e6c8ba0edbd5"].Objectives.Where(o => o.ConditionType == "LocationTrigger").ToList();
+        Assert.Equal(3, fixes.Count);
+        Assert.All(fixes, o => Assert.Equal("icebreaker", Assert.Single(o.Locations).Map));
+
         // 못 찾은 존은 Smoke/missing-zones.txt 와 같아야 한다. 5.0 전 맵 덤프에도 없는 존 목록이다.
         // 새로 빠지는 존이 생기면(스냅샷 누락, SPT 업데이트로 ID 변경) 여기서 드러난다. 재덤프로 확보하면 파일에서 지운다.
         var notFound = catalog.Warnings.Where(w => w.Code == WarningCodes.QuestZoneNotFound)

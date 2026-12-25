@@ -21,7 +21,7 @@ public static class BriefingText
         ["kr"] = new(StringComparer.Ordinal)
         {
             ["bigmap"] = "세관", ["factory4_day"] = "공장", ["sandbox"] = "그라운드 제로", ["interchange"] = "인터체인지",
-            ["laboratory"] = "연구소", ["labyrinth"] = "The Labyrinth",
+            ["laboratory"] = "연구소", ["labyrinth"] = "미궁",
             ["lighthouse"] = "등대", ["rezervbase"] = "리저브", ["shoreline"] = "해안가",
             ["tarkovstreets"] = "타르코프 시내", ["woods"] = "삼림", ["icebreaker"] = "아이스브레이커",
             ["terminal"] = "터미널",

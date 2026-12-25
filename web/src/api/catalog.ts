@@ -180,7 +180,8 @@ export type Reward =
   | { kind: 'traderStanding'; traderId: string; value: number }
   | { kind: 'experience'; value: number }
   | { kind: 'skill'; skill: string; value: number }
-  | { kind: 'achievement'; achievementId: string }
+  /** name 이 없으면(로케일에 없음, 필드가 생기기 전 서버) ID 를 보인다 */
+  | { kind: 'achievement'; achievementId: string; name?: string | null }
   | { kind: 'other'; rewardType: string }
 
 /** 대상 퀘스트가 statuses 중 하나가 되면 이 퀘스트는 실패한다 (conditions.Fail 의 Quest 조건 = 배타 분기) */

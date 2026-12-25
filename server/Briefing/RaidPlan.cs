@@ -64,7 +64,7 @@ public static class RaidPlan
 
     // 레이드 안에서 하는 목표 종류. 제출·레벨 같은 목표는 브리핑에 넣지 않는다.
     private static readonly HashSet<string> RaidTypes = new(StringComparer.Ordinal)
-        { "CounterCreator", "LeaveItemAtLocation", "PlaceBeacon", "VisitPlace" };
+        { "CounterCreator", "LeaveItemAtLocation", "PlaceBeacon", "VisitPlace", "LocationTrigger" };
 
     // 찾기는 정해진 자리에 생기는 퀘스트 아이템(좌표가 있는 것)만 레이드 목표로 본다.
     // 어디서나 줍는 일반 아이템은 찾을 것 목록에만 둔다.

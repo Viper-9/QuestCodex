@@ -148,6 +148,8 @@ public sealed class LocationResolver
                 break;
             // 바닐라는 CounterCreator 안에만 두지만, 모드는 최상위에도 쓴다(Icebreaker "배에 선을 대다" 차단기 수리 fix_element_*).
             case "VisitPlace":
+            // 존 안의 장치를 작동시키는 목표. SPT 5.0 쇄빙선 "Wiring the Vessel" 의 수리 목표가 이 유형이다.
+            case "LocationTrigger":
                 ids.AddRange(Targets(c.Target).Select(t => (t, AreaKind.None)));
                 break;
             case "CounterCreator":
