@@ -4,7 +4,8 @@ import type { LockReason, ProfileProgress } from '../api/progress'
 import { cls } from '../cls'
 import { useT } from '../i18n/I18nContext'
 import { assignModColors, type NameLookup } from '../wiki/derive'
-import { formatInt } from '../wiki/format'
+import { formatInt, stepName } from '../wiki/format'
+import { stepRef } from '../wiki/steps'
 import { CategoryBar, countBy } from './CategoryBar'
 import { lockReasonText, statusLabel } from './format'
 import { QuestLink } from './parts'
@@ -96,9 +97,10 @@ function LockText({ reason, catalog, lookup }: { reason: LockReason; catalog: Ca
   const t = useT()
   if (reason.kind === 'level') return <>{t('unlock.levelShort', { n: reason.need })}</>
   if (reason.kind !== 'quest') return <>{lockReasonText(reason, lookup, t)}</>
+  const step = stepRef(catalog, reason.questId)
   const quest = catalog.quests[reason.questId]
   const need = t('unlock.questNeed', { need: reason.needStatuses.map((s) => statusLabel(s, t)).join('/') })
-  return <>{quest ? <QuestLink quest={quest} /> : reason.questId}: {need}</>
+  return <>{step ? stepName(step, t) : quest ? <QuestLink quest={quest} /> : reason.questId}: {need}</>
 }
 
 interface RowProps {

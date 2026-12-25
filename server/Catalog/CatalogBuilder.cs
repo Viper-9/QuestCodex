@@ -104,10 +104,11 @@ public static class CatalogBuilder
     /// 이름이 비어 있는 바닐라 퀘스트. SPT 5.0 에는 스토리 진행을 계산하는 내부 퀘스트가 이런 모양으로 들어 있고 게임에도 이름으로 나오지 않는다.
     /// notDisplayedQuest 로는 가를 수 없다(내부 퀘스트 다수가 false, Knock-Knock 은 true). 언어마다 목록이 달라지지 않게 en 이름으로 판단한다.
     /// 모드 퀘스트는 번역을 빼먹은 것일 수 있어 숨기지 않는다.
+    /// 스토리 챕터의 단계는 이름이 있어도(티켓 2개) 챕터 안에서 보이므로 숨긴다.
     /// </summary>
     private static HashSet<string> HiddenQuestIds(CatalogInput input)
     {
-        var hidden = new HashSet<string>(StringComparer.Ordinal);
+        var hidden = new HashSet<string>(StoryChapters.StepIds(input), StringComparer.Ordinal);
         if (input.VanillaQuestIds is not { } vanilla) return hidden;
 
         var en = new LocaleResolver(input.FallbackLocale, input.FallbackLocale);
@@ -236,6 +237,7 @@ public static class CatalogBuilder
     private static CatalogTrader BuildTrader(MongoId id, TraderBase tb, LocaleResolver locale, Func<string, bool>? avatarIsServable)
     {
         var name = locale.TryResolve($"{id} Nickname")
+                   ?? (id.ToString() == StoryChapters.TraderId ? locale.TryResolve(StoryChapters.TraderNameKey) : null)
                    ?? (string.IsNullOrWhiteSpace(tb.Nickname) ? id.ToString() : tb.Nickname);
         var avatar = string.IsNullOrWhiteSpace(tb.Avatar) ? null : tb.Avatar;
 
@@ -292,17 +294,25 @@ public static class CatalogBuilder
         var prerequisites = requirements.OfType<QuestRequirement>().Select(r => r.QuestId).Distinct().ToList();
         var minLevel = requirements.OfType<LevelRequirement>().Select(r => (int?)Math.Round(r.Value)).Min();
 
-        var questMap = locationResolver.QuestMap(quest.Location);
-        var enemyNames = new EnemyNames(locale, input.Lang);
-        var objectives = (quest.Conditions.AvailableForFinish ?? [])
-            .Select(c => BuildObjective(c, locale, warnings, questId) with
-            {
-                Prep = prepParser.Parse(c),
-                Locations = locationResolver.Resolve(c, questMap, warnings, questId),
-                VisibleAfter = VisibleAfterOf(c),
-                Enemies = EnemyParser.Parse(c, enemyNames),
-            })
-            .ToList();
+        List<Objective> ObjectivesOf(IEnumerable<QuestCondition> conditions, string? location, LocaleResolver texts)
+        {
+            var questMap = locationResolver.QuestMap(location);
+            var enemyNames = new EnemyNames(texts, input.Lang);
+            return conditions
+                .Select(c => BuildObjective(c, texts, warnings, questId) with
+                {
+                    Prep = prepParser.Parse(c),
+                    Locations = locationResolver.Resolve(c, questMap, warnings, questId),
+                    VisibleAfter = VisibleAfterOf(c),
+                    Enemies = EnemyParser.Parse(c, enemyNames),
+                })
+                .ToList();
+        }
+
+        var finish = quest.Conditions.AvailableForFinish ?? [];
+        var objectives = input.StoryChapterIds?.Contains(questId) == true
+            ? ChapterObjectives(finish, input, locale, ObjectivesOf)
+            : ObjectivesOf(finish, quest.Location, locale);
 
         var rewards = new QuestRewards(
             ParseRewards(quest, "Started", rewardParser, warnings, questId),
@@ -331,6 +341,27 @@ public static class CatalogBuilder
             Objectives = objectives,
             Rewards = rewards,
         };
+    }
+
+    /// <summary>
+    /// 스토리 챕터의 목표 = 단계(하위 퀘스트)들의 목표. 문구가 없는 목표는 게임에도 안 보이는 계산용이라 빼고, 남는 목표가 없는 단계는 번호를 쓰지 않는다.
+    /// </summary>
+    private static List<Objective> ChapterObjectives(
+        IEnumerable<QuestCondition> finish, CatalogInput input, LocaleResolver locale,
+        Func<IEnumerable<QuestCondition>, string?, LocaleResolver, List<Objective>> objectivesOf)
+    {
+        var objectives = new List<Objective>();
+        var number = 0;
+        foreach (var step in finish.Select(c => StoryChapters.StepOf(c, input.Quests)).OfType<Quest>())
+        {
+            var texts = locale.ForQuest(step.Localization, input.Lang, FallbackLang);
+            var shown = (step.Conditions.AvailableForFinish ?? []).Where(c => texts.TryResolve(c.Id.ToString()) is not null).ToList();
+            if (shown.Count == 0) continue;
+            var info = new ObjectiveStep(step.Id.ToString(), ++number, LocationKeyOf(step.Location, input.LocationKeys));
+            objectives.AddRange(objectivesOf(shown, step.Location, texts).Select(o => o with { Step = info }));
+        }
+
+        return objectives;
     }
 
     /// <summary>

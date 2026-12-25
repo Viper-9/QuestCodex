@@ -201,7 +201,8 @@ public class CatalogService(
             ExitPositions: questZoneSnapshot.Exits,
             LocationExits: locations.Exits,
             LocationBosses: locations.Bosses,
-            LootSources: loot.LootSources);
+            LootSources: loot.LootSources,
+            StoryChapterIds: templateTable.MainQuests.Chapters.Select(c => c.ChapterId.ToString()).ToHashSet(StringComparer.Ordinal));
 
         var catalog = CatalogBuilder.Build(input, started);
 

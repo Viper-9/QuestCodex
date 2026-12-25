@@ -1,6 +1,7 @@
 import type { Catalog, CatalogQuest, ItemRef, Objective, ObjectivePrep, PrepItem } from '../api/catalog'
 import type { Holding, ObjectiveProgress, ProfileProgress, QuestProgress, QuestStatus } from '../api/progress'
 import { inMods } from '../wiki/derive'
+import { isActiveObjective } from '../wiki/steps'
 
 // 진행현황 화면의 파생값. wiki/derive.ts 와 같은 규칙 — React·DOM 없이 인자만으로 계산해 vitest 로 검증한다.
 
@@ -99,7 +100,7 @@ export function itemNeeds(
     const qp = questProgress(progress, quest.id)
     if (!accept(qp)) continue
     for (const o of quest.objectives) {
-      if (!o.prep?.item) continue
+      if (!o.prep?.item || !isActiveObjective(o, qp)) continue
       const count = remaining(o, qp.objectives[o.conditionId])
       if (count > 0) out.push({ quest, objective: o as ItemNeed['objective'], count })
     }
@@ -236,18 +237,32 @@ function isQuestItemFind(o: Objective): boolean {
 /**
  * 목표를 할 수 있는 맵(탭 키). 빈 배열 = 어느 맵이든.
  * 목표에 맵 조건이 없으면 퀘스트의 맵을 쓴다 — 표식 설치·존 방문은 조건에 맵이 없고 퀘스트에만 묶여 있다(인게임 맵 정렬과 같은 기준).
- * 퀘스트 아이템 찾기는 아이템이 생기는 맵을 쓴다.
+ * 퀘스트 아이템 찾기는 아이템이 생기는 맵을 쓴다. 스토리 챕터의 목표는 퀘스트의 맵 대신 단계의 맵을 쓰되,
+ * 좌표가 그 맵에 없으면 좌표의 맵을 쓴다 — 티켓의 터미널 탈출 단계는 데이터에 해안선으로 적혀 있다.
  */
 export function objectiveMaps(q: CatalogQuest, o: Objective): string[] {
   const keys = o.prep?.mapKeys ?? []
-  const src = isQuestItemFind(o) ? (o.locations ?? []).map((l) => l.map)
-    : keys.length > 0 ? keys : q.locationKey ? [q.locationKey] : []
+  if (isQuestItemFind(o)) return locationMaps(o)
+  if (keys.length > 0) return mapGroups(keys)
+  if (!o.step) return mapGroups(q.locationKey ? [q.locationKey] : [])
+  const home = mapGroups(o.step.locationKey ? [o.step.locationKey] : [])
+  const placed = locationMaps(o)
+  return home.length > 0 && placed.length > 0 && !placed.includes(home[0]) ? placed : home
+}
+
+/** 맵 키 → 탭 키(중복 없이, 처음 나온 순서) */
+function mapGroups(keys: string[]): string[] {
   const out: string[] = []
-  for (const k of src) {
+  for (const k of keys) {
     const g = mapGroup(k)
     if (g !== null && !out.includes(g)) out.push(g)
   }
   return out
+}
+
+/** 좌표가 있는 맵(탭 키) */
+function locationMaps(o: Objective): string[] {
+  return mapGroups((o.locations ?? []).map((l) => l.map))
 }
 
 /**
@@ -299,12 +314,14 @@ export function raidEntries(catalog: Catalog, progress: ProfileProgress): RaidEn
     const qp = questProgress(progress, quest.id)
     if (qp.status !== 'Started') continue
     for (const o of quest.objectives) {
-      if (!isRaidObjective(o) || isHidden(quest, o, qp)) continue
+      if (!isRaidObjective(o) || !isActiveObjective(o, qp) || isHidden(quest, o, qp)) continue
       const op = qp.objectives[o.conditionId]
       if (op?.done) continue
       const known = objectiveMaps(quest, o)
       const guessed = known.length === 0 ? mapsFromText(o.text) : []
-      out.push({ quest, objective: o, progress: op, maps: known.length > 0 ? known : guessed, inferred: guessed.length > 0 })
+      // 맵이 없는 스토리 단계는 문장 다음에 좌표 — 쇄빙선행 호버크래프트처럼 좌표(도착지)보다 문장(타는 곳)이 맞는 목표가 있다
+      const maps = known.length > 0 ? known : guessed.length > 0 ? guessed : o.step ? locationMaps(o) : []
+      out.push({ quest, objective: o, progress: op, maps, inferred: guessed.length > 0 })
     }
   }
   return out
@@ -505,9 +522,12 @@ export function raidFinds(catalog: Catalog, progress: ProfileProgress, inventory
  */
 export function findMaps(row: NeedRow, catalog: Catalog): string[] {
   const out: string[] = []
-  for (const questId of new Set(row.sources.map((s) => s.questId))) {
-    for (const o of catalog.quests[questId]?.objectives ?? []) {
-      if (o.conditionType !== 'FindItem') continue
+  for (const s of row.sources) {
+    const objectives = catalog.quests[s.questId]?.objectives ?? []
+    // 스토리 챕터는 아이템을 요구한 단계의 문장만 본다
+    const step = objectives.find((o) => o.conditionId === s.conditionId)?.step?.questId
+    for (const o of objectives) {
+      if (o.conditionType !== 'FindItem' || o.step?.questId !== step) continue
       for (const m of mapsFromText(o.text)) if (!out.includes(m)) out.push(m)
     }
   }
@@ -711,9 +731,9 @@ export function sortForTab(quests: CatalogQuest[], progress: ProfileProgress, ta
   })
 }
 
-/** 줄 요약용: 첫 번째로 끝나지 않은 목표(카운터 있는 것 우선이 아니라 목표 순서 그대로) */
+/** 줄 요약용: 첫 번째로 끝나지 않은 목표(카운터 있는 것 우선이 아니라 목표 순서 그대로). 스토리 챕터는 진행 중인 단계에서만 */
 export function firstOpenObjective(q: CatalogQuest, qp: QuestProgress): Objective | null {
-  return q.objectives.find((o) => !qp.objectives[o.conditionId]?.done) ?? null
+  return q.objectives.find((o) => isActiveObjective(o, qp) && !qp.objectives[o.conditionId]?.done) ?? null
 }
 
 /** 상인별 진행률에 넣을 상인: 퀘스트가 하나라도 있는 상인 */

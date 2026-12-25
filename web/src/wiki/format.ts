@@ -1,6 +1,7 @@
 import type { LockedDoor, Objective, Requirement, Reward } from '../api/catalog'
 import type { T, UiKey } from '../i18n/index'
 import type { NameLookup } from './derive'
+import type { StepRef } from './steps'
 
 // UI 에 의존하지 않는 표시 문자열 계산 (스펙 §4.1, §4.2). JSX 를 만들지 않고
 // "조각(parts)" 을 돌려줘서 LineList 가 questId 가 있는 조각만 링크로 그린다.
@@ -61,14 +62,20 @@ function statusLabel(needStatuses: string[], t: T): string {
   return [...known, ...unknown].join(t('fmt.questStatusOr'))
 }
 
+/** "여정 4단계" */
+export function stepName(s: StepRef, t: T): string {
+  return t('fmt.chapterStep', { chapter: s.chapterName, n: s.number })
+}
+
 export function formatRequirement(r: Requirement, lookup: NameLookup, t: T): FormattedLine {
   switch (r.kind) {
     case 'level':
       return plain(t('fmt.level', { compare: r.compare, value: r.value }))
     case 'quest': {
-      if (!r.resolved) return plain(t('fmt.unknownQuest', { id: shortId(r.questId) }), 'warn')
+      const step = lookup.step?.(r.questId)
+      if (!step && !r.resolved) return plain(t('fmt.unknownQuest', { id: shortId(r.questId) }), 'warn')
       const parts: TextPart[] = [
-        { text: lookup.questName(r.questId) ?? r.questId, questId: r.questId },
+        step ? { text: stepName(step, t), questId: step.chapterId } : { text: lookup.questName(r.questId) ?? r.questId, questId: r.questId },
         { text: ` ${statusLabel(r.needStatuses, t)}` },
       ]
       if (r.availableAfterSec > 0) parts.push({ text: t('fmt.questWait', { duration: formatDuration(r.availableAfterSec) }) })

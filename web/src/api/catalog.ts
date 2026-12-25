@@ -157,6 +157,15 @@ export interface Objective {
   visibleAfter?: string[]
   /** 처치·명중 목표가 인정하는 적(하위 조건마다 하나). 그 밖의 목표는 빈 배열, 필드가 생기기 전 서버는 undefined. */
   enemies?: EnemyRule[]
+  /** 스토리 챕터의 목표면 속한 단계. 일반 퀘스트는 null, 필드가 생기기 전 서버는 undefined. */
+  step?: ObjectiveStep | null
+}
+
+/** 스토리 챕터의 단계(하위 퀘스트). number 는 챕터 안 순서(1부터), locationKey 는 그 단계에 묶인 맵 키 */
+export interface ObjectiveStep {
+  questId: string
+  number: number
+  locationKey: string | null
 }
 
 /**

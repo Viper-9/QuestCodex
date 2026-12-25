@@ -37,6 +37,8 @@ export interface QuestProgress {
   /** Locked 일 때만 채워진다 */
   lockReasons: LockReason[]
   objectives: Record<string, ObjectiveProgress>
+  /** 스토리 챕터의 단계(하위 퀘스트) ID → 상태. 챕터가 아니면 null, 필드가 생기기 전 서버는 undefined */
+  steps?: Record<string, QuestStatus> | null
 }
 
 export interface TraderStats {

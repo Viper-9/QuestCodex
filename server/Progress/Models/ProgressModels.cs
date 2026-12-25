@@ -9,7 +9,11 @@ public sealed record QuestProgress(
     DateTimeOffset? StartTime,
     DateTimeOffset? FinishTime,
     IReadOnlyList<LockReason> LockReasons,
-    SortedDictionary<string, ObjectiveProgress> Objectives);
+    SortedDictionary<string, ObjectiveProgress> Objectives)
+{
+    /// <summary>스토리 챕터의 단계(하위 퀘스트) ID → 상태. 챕터가 아니면 null.</summary>
+    public SortedDictionary<string, string>? Steps { get; init; }
+}
 
 public sealed class TraderStats
 {

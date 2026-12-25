@@ -43,7 +43,7 @@
 
 ## 남은 존 (2026-12-25 기준)
 
-퀘스트가 쓰는 존 ID 546개 중 536개를 확보했다(내부 퀘스트 포함, `check-coverage.js`. `LocationTrigger` 목표는 세지 않는다). 카탈로그에 보이는 퀘스트의 남은 존은 `tests/QuestCodex.Tests/Smoke/missing-zones.txt` 의 8개다.
+퀘스트가 쓰는 존 ID 546개 중 536개를 확보했다(내부 퀘스트 포함, `check-coverage.js`. `LocationTrigger` 목표는 세지 않는다). 카탈로그에 보이는 퀘스트(스토리 챕터 포함)의 남은 존은 `tests/QuestCodex.Tests/Smoke/missing-zones.txt` 의 23개다.
 
 | 퀘스트 | 빠진 존 ID | 메모 |
 |---|---|---|
@@ -52,8 +52,11 @@
 | Beneath The Streets(도시의 지하에서) | `Labs_transits` | 4.1 때도 없었음. 이름상 환승 지점 |
 | Friend from Norvinsk - Part 5 | `1` (2건) | 자리표시자로 추정 |
 | 할로윈 퀘스트 3개 | `Infected_factory_visit_place`, `infected_bots_visit_place`, `infected_labs_visit_place`, `exstract_blood` | 이벤트 맵. `exstract_blood` 는 `LocationTrigger` 목표 |
-| 인터체인지 스토리(숨김) | `Enable_Panel_Switch_01`, `Error_Button_01` | 스위치 조작으로 보임. 덤프는 아이스브레이커 스위치만 기록한다 |
-| 세관 스토리(숨김) | `Witness_1_2_visit` | |
+| 그들은 이미 우리 곁에 와 있다(인터체인지 스토리 챕터) | `Enable_Panel_Switch_01`, `Enable_Switch_Light_01`, `Error_Button_01` | 스위치 조작으로 보임. 덤프는 아이스브레이커 스위치만 기록한다 |
+| 우연스런 목격자(세관 스토리 챕터) | `Witness_1_2_visit` | |
+| 여정(해안선 스토리 챕터) | `first_domofon_interaction` | `LocationTrigger`. 터미널 인터콤 |
+| 티켓(터미널 스토리 챕터) | `open_door`, `use_pump_station`, `terminal_and_survived`, `terminal_didnt_escape`, `terminal_fall_darkness`, `terminal_for_hum`, `terminal_not_read_card` | `terminal_*` 은 `LocationTrigger` |
+| 보레아스(스토리 챕터) | `bomb_has_been_planted`, `code_use`, `fire_enter` | `LocationTrigger`. 단계의 맵이 `any` |
 
 좌표 없는 탈출구는 인터체인지의 퀘스트용 비밀 탈출구 `interchange_secret_extraction_quest` 하나다(`missing-exits.txt`).
 

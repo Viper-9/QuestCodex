@@ -31,6 +31,11 @@ describe('lockReasonText', () => {
     expect(lockReasonText({ kind: 'quest', questId: '69bbfae89ce356593c0e2f35', needStatuses: ['Fail'], currentStatus: 'Success' }, lookup, ko))
       .toBe('알 수 없는 퀘스트 (69bbfae8): 실패 필요')
   })
+  it('스토리 챕터의 단계를 기다리는 잠김 사유', () => {
+    const withStep: NameLookup = { ...lookup, step: () => ({ chapterId: 'tour', chapterName: '여정', number: 4 }) }
+    expect(lockReasonText({ kind: 'quest', questId: 's4', needStatuses: ['Success'], currentStatus: 'Locked' }, withStep, ko))
+      .toBe('여정 4단계: 완료 필요')
+  })
 })
 
 function quest(p: Partial<CatalogQuest> = {}): CatalogQuest {

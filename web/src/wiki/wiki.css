@@ -296,6 +296,9 @@
   border-radius: 50%;
   background: var(--fg-3);
 }
+.qc-step__h { margin: 0 0 2px; font-size: 12px; font-weight: 600; color: var(--fg-2); }
+.qc-step > .qc-lines { margin-bottom: 10px; }
+.qc-step__more { margin-bottom: 14px; }
 .qc-extra { margin: 6px 0 14px; }
 .qc-extra > summary { cursor: pointer; font-size: 12px; color: var(--fg-2); }
 .qc-extra > .qc-lines { margin-top: 4px; }

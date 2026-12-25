@@ -48,15 +48,25 @@ public static class ProgressBuilder
 
             var lockReasons = status == Locked ? LockReasons(cq, statusById, pmc, level ?? 0, side) : [];
             var finished = status is nameof(QuestStatusEnum.Success) or nameof(QuestStatusEnum.Fail);
-            // 카운터가 없는 목표(설치·방문 등)는 완료가 퀘스트 항목의 completedConditions 에만 기록된다
-            var completed = entry?.CompletedConditions?.Select(id => id.ToString()).ToHashSet(StringComparer.Ordinal);
             var objectives = new SortedDictionary<string, ObjectiveProgress>(StringComparer.Ordinal);
+            SortedDictionary<string, string>? steps = null;
             foreach (var o in cq.Objectives)
             {
+                // 스토리 챕터의 목표는 그 목표가 속한 단계(하위 퀘스트)의 항목으로 판정한다. 실패한 단계는 고르지 않은 갈래라 완료가 아니다.
+                var source = entry;
+                var closed = finished;
+                if (o.Step is { } step)
+                {
+                    source = statusById.GetValueOrDefault(step.QuestId);
+                    closed = source?.Status == QuestStatusEnum.Success;
+                    (steps ??= new(StringComparer.Ordinal))[step.QuestId] = StatusOf(step.QuestId, statusById);
+                }
+
                 var current = counters.GetValueOrDefault(o.ConditionId, 0);
-                var marked = completed is not null && completed.Contains(o.ConditionId);
+                // 카운터가 없는 목표(설치·방문 등)는 완료가 퀘스트 항목의 completedConditions 에만 기록된다
+                var marked = source?.CompletedConditions?.Contains(o.ConditionId) == true;
                 if (marked && o.TargetCount is { } goal) current = Math.Max(current, goal);
-                var done = finished || marked || (o.TargetCount is { } target && current >= target);
+                var done = closed || marked || (o.TargetCount is { } target && current >= target);
                 objectives[o.ConditionId] = new ObjectiveProgress(current, o.TargetCount, done);
             }
 
@@ -65,7 +75,7 @@ public static class ProgressBuilder
                 entry is { StartTime: > 0 } ? DateTimeOffset.FromUnixTimeSeconds((long)entry.StartTime) : null,
                 FinishTimeOf(entry),
                 lockReasons,
-                objectives);
+                objectives) { Steps = steps };
 
             if (!stats.TryGetValue(cq.TraderId, out var ts))
             {

@@ -6,6 +6,7 @@ using QuestCodex.Services;
 using SPTarkov.Server.Core.Models.Common;
 using SPTarkov.Server.Core.Models.Eft.Common;
 using SPTarkov.Server.Core.Models.Eft.Common.Tables;
+using SPTarkov.Server.Core.Models.Eft.Quests;
 using SPTarkov.Server.Core.Utils;
 using SPTarkov.Server.Core.Utils.Json;
 using Path = System.IO.Path;
@@ -46,7 +47,8 @@ public class VanillaSmokeTests
             .ToDictionary(t => t.Id);
 
         var input = new CatalogInput("en", "5.0.0", "test", quests, traders, items, en, en,
-            new HashSet<MongoId>(), new HashSet<MongoId>(), quests.Keys.Select(k => k.ToString()).ToHashSet(), "5.0.0");
+            new HashSet<MongoId>(), new HashSet<MongoId>(), quests.Keys.Select(k => k.ToString()).ToHashSet(), "5.0.0",
+            StoryChapterIds: StoryChapterIds());
 
         var catalog = CatalogBuilder.Build(input, DateTimeOffset.UtcNow);
 
@@ -60,7 +62,7 @@ public class VanillaSmokeTests
         // 이름 없는 내부 퀘스트는 빠지고, 이름 있는 퀘스트는 전부 남는다. 문구가 없는 목표는 스토리 챕터(하위 퀘스트를 가리키는 목표)와
         // 5.0.0 데이터에 번역이 없는 두 개뿐이다(Network Provider - Part 1, Last Spurt - Pioneer).
         Assert.Equal(quests.Count, catalog.Quests.Count + catalog.HiddenQuestIds.Count);
-        Assert.Equal(288, catalog.HiddenQuestIds.Count);
+        Assert.Equal(290, catalog.HiddenQuestIds.Count);
         Assert.All(catalog.Quests.Values, q => Assert.NotEqual(q.Id, q.Name));
         Assert.Equal(["625d6ff5ddc94657c21a1625", "686531bc87eb213a8e078e99"],
             catalog.Warnings.Where(w => w.Code == WarningCodes.MissingLocale && quests[new MongoId(w.QuestId!)].IsStoryQuest != true)
@@ -75,6 +77,14 @@ public class VanillaSmokeTests
         Assert.Equal(2, punisher4.Objectives[0].Prep?.Weapons.Count);
         Assert.True(catalog.Quests["596b455186f77457cb50eccb"].Objectives[0].Prep?.Weapons.Count >= 10);
         Assert.Contains(punisher4.Objectives, o => o.Prep?.Item is { Action: "handover", FoundInRaid: true });
+
+        // 스토리 챕터: 단계(하위 퀘스트)의 목표를 펼친다. 문구가 없는 목표는 남지 않는다
+        var chapters = catalog.Quests.Values.Where(q => q.TraderId == StoryChapters.TraderId).ToList();
+        Assert.Equal(10, chapters.Count);
+        Assert.Equal("Story Chapters", catalog.Traders[StoryChapters.TraderId].Name);
+        Assert.All(chapters.SelectMany(q => q.Objectives), o => Assert.True(o.Step is not null && o.Text.Length > 0));
+        Assert.Equal(572, chapters.Sum(q => q.Objectives.Count));
+        Assert.Equal(191, chapters.Sum(q => q.Objectives.Max(o => o.Step!.Number)));
     }
 
     /// <summary>
@@ -114,7 +124,7 @@ public class VanillaSmokeTests
         var input = new CatalogInput("en", "5.0.0", "test", quests, new Dictionary<MongoId, TraderBase>(), items, en, en,
             new HashSet<MongoId>(), new HashSet<MongoId>(), quests.Keys.Select(k => k.ToString()).ToHashSet(), "5.0.0",
             QuestZones: snapshot.Zones, QuestItemSpawns: LooseLootSpawns.Forced(loots), LocationKeys: keys, LockedDoors: snapshot.Doors,
-            QuestZoneAreas: snapshot.Areas);
+            QuestZoneAreas: snapshot.Areas, StoryChapterIds: StoryChapterIds());
 
         var catalog = CatalogBuilder.Build(input, DateTimeOffset.UtcNow);
 
@@ -140,6 +150,10 @@ public class VanillaSmokeTests
         var fixes = catalog.Quests["69e5583240c3e6c8ba0edbd5"].Objectives.Where(o => o.ConditionType == "LocationTrigger").ToList();
         Assert.Equal(3, fixes.Count);
         Assert.All(fixes, o => Assert.Equal("icebreaker", Assert.Single(o.Locations).Map));
+
+        // 스토리 목표도 좌표를 가진다(터미널은 스토리 단계에만 퀘스트 존이 있다)
+        var story = catalog.Quests.Values.SelectMany(q => q.Objectives).Where(o => o.Step is not null).ToList();
+        Assert.Contains(story, o => o.Locations.Any(l => l.Map == "terminal"));
 
         // 못 찾은 존은 Smoke/missing-zones.txt 와 같아야 한다. 5.0 전 맵 덤프에도 없는 존 목록이다.
         // 새로 빠지는 존이 생기면(스냅샷 누락, SPT 업데이트로 ID 변경) 여기서 드러난다. 재덤프로 확보하면 파일에서 지운다.
@@ -237,6 +251,9 @@ public class VanillaSmokeTests
         Assert.True(added.Count == 0 && gone.Count == 0,
             $"{file}: {added.Count} new [{string.Join(" | ", added)}], {gone.Count} no longer missing [{string.Join(" | ", gone)}]");
     }
+
+    private static HashSet<string> StoryChapterIds()
+        => Deserialize<MainQuestsList>(Path.Combine(DataDir, "templates", "mainQuests.json")).Chapters.Select(c => c.ChapterId.ToString()).ToHashSet();
 
     private static T Deserialize<T>(string path)
     {

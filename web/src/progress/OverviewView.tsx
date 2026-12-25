@@ -1,10 +1,12 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { Catalog, CatalogQuest } from '../api/catalog'
 import type { Holding, ProfileProgress, QuestProgress } from '../api/progress'
 import { cls } from '../cls'
 import { useT } from '../i18n/I18nContext'
 import { navigate } from '../shell/router'
+import { hasSteps, reachedSteps } from '../wiki/steps'
 import { usePersistedFlag } from '../wiki/useMapState'
+import { useStepReveal } from '../wiki/useStepReveal'
 import { assignModColors, branchIndex, followupCounts, listMods, modColorOf, orderTraders, sortByFollowups, toggleMember, type NameLookup } from '../wiki/derive'
 import { ModStrip } from '../wiki/ModStrip'
 import { SourceTag } from '../wiki/SourceTag'
@@ -167,6 +169,11 @@ function QuestTable({ catalog, progress, lookup, traderOrder, highlight }: Quest
     const base = filterProgressQuests(catalog, progress, { tab, traderIds, query, mods })
     return order === 'default' ? base : sortByFollowups(base, followups.counts, order)
   }, [catalog, progress, tab, traderIds, query, mods, order, followups])
+  /** 스토리 챕터는 진행한 단계까지만 보이고 "전체 보기"로 연다. 가이드·지도 창도 같은 것을 받는다 */
+  const narrow = useCallback((q: CatalogQuest) => reachedSteps(q, questProgress(progress, q.id)), [progress])
+  const { shown, revealOf } = useStepReveal(narrow)
+  const prepQuest = useMemo(() => (prepId && catalog.quests[prepId] ? shown(catalog.quests[prepId]) : null), [prepId, catalog, shown])
+  const mapQuest = useMemo(() => (mapId && catalog.quests[mapId] ? shown(catalog.quests[mapId]) : null), [mapId, catalog, shown])
   const toggle = (id: string) => setExpanded((prev) => toggleMember(prev, id))
 
   /** 연계 링크: 지금 목록에 없으면 그 퀘스트의 탭으로 옮기고 상인·모드·검색 필터를 푼 뒤 펼침 → 스크롤 → 잠깐 강조 */
@@ -255,9 +262,10 @@ function QuestTable({ catalog, progress, lookup, traderOrder, highlight }: Quest
                 compactTag={compactTags}
                 detail={open && (
                   <QuestDetail
-                    quest={q} catalog={catalog} lookup={lookup} branch={branches.get(q.id)}
+                    quest={shown(q)} catalog={catalog} lookup={lookup} branch={branches.get(q.id)}
+                    reveal={revealOf(q)} stepStatus={(id) => qp.steps?.[id]}
                     onOpenDescription={setDialogId} onOpenPrep={setPrepId} onOpenMap={setMapId} onJump={jumpTo}
-                    objectiveLines={objectiveLines(q, qp, t)}
+                    objectiveLines={objectiveLines(shown(q), qp, t)}
                     requirementLines={requirementLines(q, qp, lookup, t)}
                     followups={followups}
                     actions={
@@ -276,12 +284,12 @@ function QuestTable({ catalog, progress, lookup, traderOrder, highlight }: Quest
         onClose={() => setDialogId(null)}
       />
       <QuestPrepDialog
-        quest={prepId ? catalog.quests[prepId] ?? null : null}
+        quest={prepQuest}
         traderName={prepId ? lookup.traderName(catalog.quests[prepId]?.traderId ?? '') : ''}
         onClose={() => setPrepId(null)}
       />
       <QuestMapDialog
-        quest={mapId ? catalog.quests[mapId] ?? null : null}
+        quest={mapQuest}
         traderName={mapId ? lookup.traderName(catalog.quests[mapId]?.traderId ?? '') : ''}
         lockedDoors={catalog.lockedDoors}
         exits={catalog.exits}
@@ -319,7 +327,8 @@ export function QuestLine({ quest, qp, lookup, open, flash, modColor, onToggle, 
   const first = firstOpenObjective(quest, qp)
   let summary: string | null = null
   if (locked) summary = qp.lockReasons[0] ? lockReasonText(qp.lockReasons[0], lookup, t) : null
-  else if (qp.status === 'Started') summary = first ? lineText(formatObjective(first, t)) : t('overview.allDone')
+  // 진행 중인 단계가 없는 챕터를 "모든 목표 완료"로 적지 않는다
+  else if (qp.status === 'Started') summary = first ? lineText(formatObjective(first, t)) : hasSteps(quest) ? null : t('overview.allDone')
 
   return (
     <li id={lineId(quest.id)} className={cls('qc-pline', open && 'is-open', flash && 'is-flash')}>

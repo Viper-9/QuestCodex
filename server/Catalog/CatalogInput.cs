@@ -48,6 +48,8 @@ public sealed record CatalogInput(
     /// <summary>아이템 tpl → 출처(언어 무관, LootSourceIndex). null 이면 LootSources 를 비워 낸다.</summary>
     IReadOnlyDictionary<string, Loot.RawLootSource>? LootSources = null,
     /// <summary>map → 서버 DB 의 보스 출현표·스폰 지점. BossSpawnBuilder 가 Catalog.Bosses 로 만든다.</summary>
-    IReadOnlyDictionary<string, Models.LocationBosses>? LocationBosses = null);
+    IReadOnlyDictionary<string, Models.LocationBosses>? LocationBosses = null,
+    /// <summary>메인 스토리 챕터의 퀘스트 ID(TemplateTable.MainQuests). null 이면 챕터를 일반 퀘스트처럼 다룬다.</summary>
+    IReadOnlySet<string>? StoryChapterIds = null);
 
 public sealed record HandbookCategoryInput(string? ParentId, string? Icon);

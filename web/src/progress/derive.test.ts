@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { Catalog, CatalogQuest, Objective, ObjectivePrep, PrepItem } from '../api/catalog'
 import type { ProfileProgress, QuestProgress } from '../api/progress'
 import {
-  aggregateNeeds, countTabByTrader, countTabs,dedupeRows, entryPlace, filterNeedRows, filterProgressQuests, groupByQuest, handoverReady, mapsFromText, placeFinds, isUnreachable, itemKey, itemNeeds,
+  aggregateNeeds, countTabByTrader, countTabs,dedupeRows, entryPlace, filterNeedRows, filterProgressQuests, findMaps, firstOpenObjective, groupByQuest, handoverReady, mapsFromText, placeFinds, isUnreachable, itemKey, itemNeeds,
   mapBrief, mapGroup, mapTabs, mergeSources, missing, objectiveMaps, OTHER_CATEGORY, questCompletion, questTab, sortForTab, raidEntries, raidFinds, raidMapPlan, orderRaidQuests, remaining, rowCategory, searchKey, sortNeedRows,
   type RaidEntry,
 } from './derive'
@@ -386,6 +386,65 @@ describe('raidFinds', () => {
     const euro = { tpl: '569668774bdc2da2298b4568', name: 'Euros' }
     const q = quest('mentor', [obj('m', 'HandoverItem', prep({ item: item({ items: [euro], count: 50000 }) }))])
     expect(raidFinds(catalog([q]), progress({ mentor: qp('Started') }), {})).toEqual([])
+  })
+})
+
+describe('스토리 챕터', () => {
+  const step = (questId: string, number: number, locationKey: string | null = null) => ({ questId, number, locationKey })
+  const tour = quest('tour', [
+    { ...obj('door', 'CounterCreator'), step: step('s1', 1, 'shoreline') },
+    { ...obj('give', 'HandoverItem', prep({ item: item({ items: [jammer] }) })), step: step('s2', 2) },
+    { ...obj('find2', 'FindItem'), text: 'Find it on Customs', step: step('s2', 2) },
+    { ...obj('later', 'CounterCreator'), step: step('s3', 3, 'woods') },
+    { ...obj('give3', 'HandoverItem', prep({ item: item({ items: [marker] }) })), step: step('s3', 3, 'woods') },
+    { ...obj('find3', 'FindItem'), text: 'Find it on Woods', step: step('s3', 3, 'woods') },
+  ], { locationKey: 'lighthouse' })
+  const p = (s1: string, s2: string, s3: string) => progress({ tour: { ...qp('Started'), steps: { s1, s2, s3 } } })
+
+  it('레이드 목표는 진행 중인 단계만, 맵은 단계의 맵', () => {
+    expect(raidEntries(catalog([tour]), p('Started', 'Started', 'Locked')).map((e) => [e.objective.conditionId, e.maps]))
+      .toEqual([['door', ['shoreline']]])
+    expect(raidEntries(catalog([tour]), progress({ tour: qp('Started') }))).toEqual([])
+  })
+  it('좌표가 단계의 맵에 없으면 좌표의 맵, 단계에 맵이 없으면 문장 다음에 좌표', () => {
+    const at = (map: string) => [{ map, points: [{ x: 0, y: 0, z: 0 }] }]
+    const o = (id: string, text: string, map: string, home: string | null, p: ObjectivePrep | null = null) =>
+      ({ ...obj(id, 'CounterCreator', p), text, locations: at(map), step: step('s1', 1, home) })
+    const ticket = quest('ticket', [
+      o('gate', 'Reach the entrance', 'shoreline', 'shoreline'),
+      o('armory', 'Find the armory', 'terminal', 'shoreline'),
+      o('escape', 'Escape', 'terminal', 'shoreline', prep({ mapKeys: ['woods'] })),
+      o('hover', 'Board the hovercraft on Shoreline', 'icebreaker', null),
+      o('engine', 'Reach the engine room', 'icebreaker', null),
+    ])
+    const plain = quest('plain', [
+      { ...obj('n1', 'CounterCreator'), locations: at('laboratory') },
+    ], { locationKey: 'factory4_day' })
+    const plainAny = quest('plainAny', [{ ...obj('n2', 'CounterCreator'), locations: at('woods') }])
+    const entries = raidEntries(catalog([ticket, plain, plainAny]), progress({
+      ticket: { ...qp('Started'), steps: { s1: 'Started' } }, plain: qp('Started'), plainAny: qp('Started'),
+    }))
+    expect(entries.map((e) => [e.objective.conditionId, e.maps, e.inferred])).toEqual([
+      ['gate', ['shoreline'], false],
+      ['armory', ['terminal'], false],
+      ['escape', ['woods'], false],
+      ['hover', ['shoreline'], true],
+      ['engine', ['icebreaker'], false],
+      ['n1', ['factory4_day'], false],   // 일반 퀘스트는 그대로
+      ['n2', [], false],
+    ])
+  })
+  it('필요 아이템도 진행 중인 단계만', () => {
+    expect(itemNeeds(catalog([tour]), p('Success', 'Started', 'Locked')).map((n) => n.objective.conditionId)).toEqual(['give'])
+  })
+  it('구해 올 것의 맵은 같은 단계의 문장에서만', () => {
+    const cat = catalog([tour])
+    const [row] = raidFinds(cat, p('Success', 'Started', 'Locked'), {})
+    expect(findMaps(row, cat)).toEqual(['bigmap'])
+  })
+  it('줄 요약은 잠긴 단계의 문구를 쓰지 않는다', () => {
+    expect(firstOpenObjective(tour, p('Locked', 'Locked', 'Started').quests.tour)?.conditionId).toBe('later')
+    expect(firstOpenObjective(tour, p('Success', 'Locked', 'Locked').quests.tour)).toBeNull()
   })
 })
 

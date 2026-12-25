@@ -9,9 +9,10 @@ import type { NameLookup } from '../wiki/derive'
 import { formatInt, formatObjective, lineText } from '../wiki/format'
 import { distinctNames, exitText, optionText, prepCount } from '../wiki/prep'
 import { QuestPrepDialog } from '../wiki/QuestPrepDialog'
+import { activeSteps } from '../wiki/steps'
 import { objectiveColor } from '../wiki/mapProjection'
 import { mapName } from '../wiki/mapNames'
-import { dedupeRows, entryPlace, groupByQuest, orderRaidQuests, mapBrief, mapTabs, missing, placeFinds, raidEntries, raidFinds, raidMapPlan, type NeedRow, type PlacedRow, type RuleRow, type RaidEntry } from './derive'
+import { dedupeRows, entryPlace, groupByQuest, orderRaidQuests, mapBrief, mapTabs, missing, placeFinds, questProgress, raidEntries, raidFinds, raidMapPlan, type NeedRow, type PlacedRow, type RuleRow, type RaidEntry } from './derive'
 import { Counter, ItemName, QuestLink } from './parts'
 import { RaidMap } from './RaidMap'
 
@@ -36,6 +37,11 @@ export function RaidView({ catalog, progress, inventory, lookup, map }: RaidView
   const plan = useMemo(() => raidMapPlan(brief.here, selected), [brief, selected])
   const [hot, setHot] = useState<number | null>(null)
   const [prepId, setPrepId] = useState<string | null>(null)
+  /** 스토리 챕터의 가이드 창은 진행 중인 단계만 */
+  const prepQuest = useMemo(
+    () => (prepId && catalog.quests[prepId] ? activeSteps(catalog.quests[prepId], questProgress(progress, prepId)) : null),
+    [prepId, catalog, progress],
+  )
 
   return (
     <div className="qc-raid">
@@ -59,12 +65,12 @@ export function RaidView({ catalog, progress, inventory, lookup, map }: RaidView
           <section className="qc-card">
             <h3 className="qc-card__h">{t('raid.todo', { map: mapName(selected, t) })}</h3>
             {brief.here.length === 0 && <p className="qc-muted">{t('raid.nothing')}</p>}
-            <QuestGroups entries={brief.here} all={entries} map={selected} lookup={lookup} onOpenPrep={setPrepId} numbers={plan.numbers} hot={hot} onHot={setHot} />
+            <QuestGroups entries={brief.here} all={entries} progress={progress} map={selected} lookup={lookup} onOpenPrep={setPrepId} numbers={plan.numbers} hot={hot} onHot={setHot} />
           </section>
           {brief.anywhere.length > 0 && (
             <section className="qc-card">
               <h3 className="qc-card__h">{t('raid.anywhere')}</h3>
-              <QuestGroups entries={brief.anywhere} all={entries} map={selected} lookup={lookup} onOpenPrep={setPrepId} />
+              <QuestGroups entries={brief.anywhere} all={entries} progress={progress} map={selected} lookup={lookup} onOpenPrep={setPrepId} />
             </section>
           )}
           {/* 오른쪽 칸이 길어 왼쪽 아래가 비므로 거기에 두고, 스크롤해도 따라오게 sticky(progress.css) */}
@@ -109,7 +115,7 @@ export function RaidView({ catalog, progress, inventory, lookup, map }: RaidView
         </div>
       </div>
       <QuestPrepDialog
-        quest={prepId ? catalog.quests[prepId] ?? null : null}
+        quest={prepQuest}
         traderName={prepId ? lookup.traderName(catalog.quests[prepId]?.traderId ?? '') : ''}
         onClose={() => setPrepId(null)}
       />
@@ -126,6 +132,7 @@ interface QuestGroupsProps {
   entries: RaidEntry[]
   /** 모든 맵의 레이드 목표 — 펼치면 그 퀘스트의 목표를 전부 보여 주고, 지금 탭 기준으로 강조·흐림 */
   all: RaidEntry[]
+  progress: ProfileProgress
   map: string
   lookup: NameLookup
   /** 펼친 줄의 "가이드" 버튼 — 현황 펼친 행과 같은 준비물 창(처치 대상·무기·장비 조건) */
@@ -136,7 +143,7 @@ interface QuestGroupsProps {
   onHot?(n: number | null): void
 }
 
-function QuestGroups({ entries, all, map, lookup, onOpenPrep, numbers, hot, onHot }: QuestGroupsProps) {
+function QuestGroups({ entries, all, progress, map, lookup, onOpenPrep, numbers, hot, onHot }: QuestGroupsProps) {
   const t = useT()
   const [open, setOpen] = useState<ReadonlySet<string>>(() => new Set())
   const toggle = (id: string) => setOpen((prev) => {
@@ -150,6 +157,7 @@ function QuestGroups({ entries, all, map, lookup, onOpenPrep, numbers, hot, onHo
         const isOpen = open.has(quest.id)
         const single = list.length === 1 ? list[0] : null
         const n = numbers?.get(quest.id)
+        const prepN = prepCount(activeSteps(quest, questProgress(progress, quest.id)))
         return (
           <li
             key={quest.id}
@@ -185,8 +193,8 @@ function QuestGroups({ entries, all, map, lookup, onOpenPrep, numbers, hot, onHo
                   <button
                     type="button"
                     className="qc-btn"
-                    disabled={prepCount(quest) === 0}
-                    title={prepCount(quest) === 0 ? t('prep.none') : undefined}
+                    disabled={prepN === 0}
+                    title={prepN === 0 ? t('prep.none') : undefined}
                     onClick={() => onOpenPrep(quest.id)}
                   >
                     {t('prep.button')}

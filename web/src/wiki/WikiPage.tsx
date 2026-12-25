@@ -11,7 +11,9 @@ import { QuestPrepDialog } from './QuestPrepDialog'
 import { QuestMapDialog } from './QuestMapDialog'
 import { QuestList } from './QuestList'
 import { rowId } from './QuestRow'
+import { firstStep } from './steps'
 import { usePersistedFlag } from './useMapState'
+import { useStepReveal } from './useStepReveal'
 import { WikiSkeleton } from './WikiSkeleton'
 import './wiki.css'
 
@@ -58,6 +60,10 @@ export function WikiPage({ catalog, route }: WikiPageProps) {
   const [compactTags, setCompactTags] = usePersistedFlag('qc.wiki.compactTags', false)
   /** 연계 영역의 후속 수. 위키는 프로필과 무관한 전체 수 */
   const followups = useMemo<Followups>(() => ({ counts: followupCounts(quests), kind: 'total' }), [quests])
+  /** 스토리 챕터는 첫 단계만 보이고 "전체 보기"로 연다. 가이드·지도 창도 같은 것을 받는다(메모하지 않으면 렌더마다 새 객체가 된다) */
+  const { shown, revealOf } = useStepReveal(firstStep)
+  const prepQuest = useMemo(() => (prepId && catalog?.quests[prepId] ? shown(catalog.quests[prepId]) : null), [prepId, catalog, shown])
+  const mapQuest = useMemo(() => (mapId && catalog?.quests[mapId] ? shown(catalog.quests[mapId]) : null), [mapId, catalog, shown])
   const visible = useMemo(
     () => sortQuests(filterQuests(quests, { traders, chips, query, mods }), sort, chainOrder),
     [quests, traders, chips, query, mods, sort, chainOrder],
@@ -121,7 +127,7 @@ export function WikiPage({ catalog, route }: WikiPageProps) {
         branchIds={branchIds}
         compactTags={compactTags}
         renderDetail={(q) => (
-          <QuestDetail quest={q} catalog={catalog} lookup={lookup} branch={branches.get(q.id)} onOpenDescription={setDialogId} onOpenPrep={setPrepId} onOpenMap={setMapId} onJump={jumpTo} followups={followups} />
+          <QuestDetail quest={shown(q)} reveal={revealOf(q)} catalog={catalog} lookup={lookup} branch={branches.get(q.id)} onOpenDescription={setDialogId} onOpenPrep={setPrepId} onOpenMap={setMapId} onJump={jumpTo} followups={followups} />
         )}
       />
       <QuestDescriptionDialog
@@ -130,12 +136,12 @@ export function WikiPage({ catalog, route }: WikiPageProps) {
         onClose={() => setDialogId(null)}
       />
       <QuestPrepDialog
-        quest={prepId ? catalog.quests[prepId] ?? null : null}
+        quest={prepQuest}
         traderName={prepId ? lookup.traderName(catalog.quests[prepId]?.traderId ?? '') : ''}
         onClose={() => setPrepId(null)}
       />
       <QuestMapDialog
-        quest={mapId ? catalog.quests[mapId] ?? null : null}
+        quest={mapQuest}
         traderName={mapId ? lookup.traderName(catalog.quests[mapId]?.traderId ?? '') : ''}
         lockedDoors={catalog.lockedDoors}
         exits={catalog.exits}

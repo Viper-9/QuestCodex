@@ -23,17 +23,18 @@ public static class RaidFinds
         return RaidNeeds.SortNeedRows(RaidNeeds.AggregateNeeds(handovers, inventory).Where(r => RaidNeeds.Missing(r) > 0), names);
     }
 
-    // 이 아이템을 요구하는 퀘스트의 찾기(FindItem) 목표 문장에서 맵을 뽑는다. 못 찾으면 빈 목록.
+    // 이 아이템을 요구하는 퀘스트의 찾기(FindItem) 목표 문장에서 맵을 뽑는다. 스토리 챕터는 요구한 단계의 문장만 본다. 못 찾으면 빈 목록.
     public static List<string> FindMaps(NeedRow row, CatalogModel catalog)
     {
         var maps = new List<string>();
-        foreach (var questId in row.Sources.Select(s => s.QuestId).Distinct())
+        foreach (var source in row.Sources)
         {
-            if (!catalog.Quests.TryGetValue(questId, out var quest)) continue;
+            if (!catalog.Quests.TryGetValue(source.QuestId, out var quest)) continue;
+            var step = quest.Objectives.FirstOrDefault(o => o.ConditionId == source.ConditionId)?.Step?.QuestId;
             foreach (var o in quest.Objectives)
             {
-                if (o.ConditionType != "FindItem") continue;
-                foreach (var m in RaidPlan.MapsFromText(o.Text)) if (!maps.Contains(m)) maps.Add(m);
+                if (o.ConditionType != "FindItem" || o.Step?.QuestId != step) continue;
+                foreach (var m in MapText.Find(o.Text)) if (!maps.Contains(m)) maps.Add(m);
             }
         }
         return maps;

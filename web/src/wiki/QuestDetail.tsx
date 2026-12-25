@@ -1,12 +1,15 @@
 import type { ReactNode } from 'react'
 import type { Catalog, CatalogQuest, Reward } from '../api/catalog'
+import type { QuestStatus } from '../api/progress'
 import { useT } from '../i18n/I18nContext'
 import type { UiKey } from '../i18n/index'
 import { BranchWarning } from './BranchWarning'
 import type { BranchInfo, NameLookup } from './derive'
-import { formatInt, formatObjective, formatRequirement, formatReward, shortId } from './format'
+import { formatInt, formatObjective, formatRequirement, formatReward, shortId, stepName } from './format'
 import { LineList, type ListLine } from './LineList'
 import { prepCount } from './prep'
+import { groupBySteps } from './steps'
+import type { StepReveal } from './useStepReveal'
 
 interface QuestDetailProps {
   quest: CatalogQuest
@@ -26,6 +29,10 @@ interface QuestDetailProps {
   actions?: ReactNode
   /** 하위 퀘스트 수. 있으면 연계 영역의 각 후속 옆에 그 퀘스트의 수. 없으면 숫자 없이 */
   followups?: Followups
+  /** 스토리 챕터의 "전체 보기". quest 는 이미 보일 단계만 남긴 것을 받는다 */
+  reveal?: StepReveal
+  /** 진행현황용: 단계의 상태. 실패한 갈래를 소제목에 적는다 */
+  stepStatus?(stepId: string): QuestStatus | undefined
 }
 
 /** 위키는 프로필과 무관한 전체 수(total), 진행현황은 아직 남은 것만 센 수(remaining) — derive.followupCounts */
@@ -37,6 +44,7 @@ export interface Followups {
 /** (d) 펼친 행. 2열 [목표·시작 조건] [보상] + 전폭 푸터 [연계]. 설명 본문은 여기 없음 — 팝업 (§1.2 d, e). */
 export function QuestDetail({
   quest, catalog, lookup, branch, onOpenDescription, onOpenPrep, onOpenMap, onJump, objectiveLines, requirementLines, actions, followups,
+  reveal, stepStatus,
 }: QuestDetailProps) {
   const t = useT()
   const meta = [
@@ -89,7 +97,10 @@ export function QuestDetail({
       <div className="qc-detail__grid">
         <section>
           <h4 className="qc-detail__h">{t('detail.objectives')}</h4>
-          <LineList lines={objectiveLines ?? quest.objectives.map((o) => formatObjective(o, t))} empty={t('detail.noObjectives')} onJump={onJump} />
+          <ObjectiveList
+            quest={quest} lines={objectiveLines ?? quest.objectives.map((o) => formatObjective(o, t))}
+            reveal={reveal} stepStatus={stepStatus} onJump={onJump}
+          />
           <h4 className="qc-detail__h">{t('detail.requirements')}</h4>
           <LineList lines={requirementLines ?? quest.requirements.map((r) => formatRequirement(r, lookup, t))} empty={t('detail.noRequirements')} onJump={onJump} />
         </section>
@@ -104,6 +115,38 @@ export function QuestDetail({
         ? <RelatedQuests quest={quest} catalog={catalog} lookup={lookup} onJump={onJump} followups={followups} />
         : quest.tags.includes('isolated') && <p className="qc-detail__note qc-detail__foot">{t('detail.isolated')}</p>}
     </div>
+  )
+}
+
+interface ObjectiveListProps extends Pick<QuestDetailProps, 'quest' | 'reveal' | 'stepStatus' | 'onJump'> {
+  /** quest.objectives 와 같은 순서 */
+  lines: ListLine[]
+}
+
+/** 목표 목록. 스토리 챕터는 단계마다 소제목을 붙이고 아래에 "전체 보기" 버튼을 둔다. */
+function ObjectiveList({ quest, lines, reveal, stepStatus, onJump }: ObjectiveListProps) {
+  const t = useT()
+  if (!reveal) return <LineList lines={lines} empty={t('detail.noObjectives')} onJump={onJump} />
+  return (
+    <>
+      {quest.objectives.length === 0 && <p className="qc-detail__note">{t('detail.noStepsYet')}</p>}
+      {groupBySteps(quest.objectives).map(({ step, indexes }) => (
+        <div key={step?.questId ?? ''} className="qc-step">
+          {step && (
+            <h5 className="qc-step__h">
+              {t('detail.step', { n: step.number })}
+              {stepStatus?.(step.questId) === 'Fail' && <span className="qc-muted"> · {t('status.Fail')}</span>}
+            </h5>
+          )}
+          <LineList lines={indexes.map((i) => lines[i])} empty="" onJump={onJump} />
+        </div>
+      ))}
+      {reveal.hidden > 0 && (
+        <button type="button" className="qc-btn qc-step__more" aria-expanded={reveal.open} onClick={reveal.onToggle}>
+          {reveal.open ? t('detail.hideSteps') : t('detail.showAllSteps', { n: reveal.hidden })}
+        </button>
+      )}
+    </>
   )
 }
 
@@ -150,6 +193,8 @@ function RelatedColumn({ labelKey, ids, quest, catalog, lookup, onJump, followup
       <div className="qc-related__k">{t(labelKey)}</div>
       {ids.map((id) => {
         const target = catalog.quests[id]
+        const step = lookup.step?.(id)
+        if (step) return <button key={id} type="button" className="qc-link" onClick={() => onJump(step.chapterId)}>{stepName(step, t)}</button>
         if (!target) return <span key={id} className="qc-warn">{t('fmt.unknownQuest', { id: shortId(id) })}</span>
         return (
           <button key={id} type="button" className="qc-link" onClick={() => onJump(id)}>

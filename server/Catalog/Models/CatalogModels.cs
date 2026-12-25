@@ -44,7 +44,16 @@ public sealed record Objective(
     /// 처치·명중 목표가 인정하는 적(Kills/Shots 하위 조건마다 하나). 그 밖의 목표는 빈 목록. 빈 값은 Locations 와 같은 이유로 Array.Empty.
     /// </summary>
     public IReadOnlyList<EnemyRule> Enemies { get; init; } = Array.Empty<EnemyRule>();
+
+    /// <summary>스토리 챕터의 목표면 속한 단계. 일반 퀘스트는 null.</summary>
+    public ObjectiveStep? Step { get; init; }
 }
+
+/// <summary>
+/// 스토리 챕터의 단계(하위 퀘스트). Number 는 챕터 안 순서(1부터, 내보내는 단계만 센다), LocationKey 는 하위 퀘스트에 묶인 맵(없으면 null).
+/// 진행 상태는 프로필에 하위 퀘스트마다 따로 있다(QuestProgress.Steps).
+/// </summary>
+public sealed record ObjectiveStep(string QuestId, int Number, string? LocationKey);
 
 /// <summary>
 /// 처치(kills)·명중(shots) 하위 조건 하나가 인정하는 적. 값은 퀘스트 데이터 그대로다.

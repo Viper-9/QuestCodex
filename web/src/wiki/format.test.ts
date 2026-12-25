@@ -49,6 +49,12 @@ describe('formatRequirement (§4.1)', () => {
     expect(l.tone).toBe('warn')
     expect(l.parts[0].questId).toBeUndefined()
   })
+  it('스토리 챕터의 단계를 요구하면 챕터 이름과 번호, 챕터로 링크', () => {
+    const withStep: NameLookup = { ...lookup, step: (id) => (id === 's4' ? { chapterId: 'tour', chapterName: '여정', number: 4 } : undefined) }
+    const l = formatRequirement({ kind: 'quest', questId: 's4', needStatuses: ['Success'], availableAfterSec: 0, resolved: false }, withStep, ko)
+    expect(l.parts).toEqual([{ text: '여정 4단계', questId: 'tour' }, { text: ' 완료' }])
+    expect(l.tone).toBe('normal')
+  })
   it('quest resolved 인데 이름 조회 실패면 id 를 라벨로', () => {
     expect(lineText(formatRequirement({ kind: 'quest', questId: 'ghost', needStatuses: ['Success'], availableAfterSec: 0, resolved: true }, lookup, ko))).toBe('ghost 완료')
   })

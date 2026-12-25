@@ -1,4 +1,5 @@
 import type { Catalog, CatalogQuest, CatalogTrader } from '../api/catalog'
+import { stepRef, type StepRef } from './steps'
 
 // ---- 필터 상태 (스펙 §3.3) ----
 export interface Chips {
@@ -300,12 +301,15 @@ export function branchIndex(quests: CatalogQuest[]): ReadonlyMap<string, BranchI
 export interface NameLookup {
   traderName(id: string): string
   questName(id: string): string | undefined
+  /** 스토리 챕터의 단계면 그 챕터와 번호 */
+  step?(id: string): StepRef | undefined
 }
 
 export function makeLookup(catalog: Catalog): NameLookup {
   return {
     traderName: (id) => catalog.traders[id]?.name ?? id,
     questName: (id) => catalog.quests[id]?.name,
+    step: (id) => stepRef(catalog, id),
   }
 }
 
