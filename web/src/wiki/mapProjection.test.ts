@@ -97,7 +97,7 @@ describe('buildTabs', () => {
   })
 
   it('맵 정의가 없는 맵 키는 탭을 만들지 않는다', () => {
-    expect(buildTabs([obj('a', [at('terminal', [1, 0, 1])])], index)).toEqual([])
+    expect(buildTabs([obj('a', [at('town', [1, 0, 1])])], index)).toEqual([])
   })
 })
 

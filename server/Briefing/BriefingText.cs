@@ -16,6 +16,7 @@ public static class BriefingText
             ["laboratory"] = "The Lab", ["labyrinth"] = "The Labyrinth",
             ["lighthouse"] = "Lighthouse", ["rezervbase"] = "Reserve", ["shoreline"] = "Shoreline",
             ["tarkovstreets"] = "Streets of Tarkov", ["woods"] = "Woods", ["icebreaker"] = "Icebreaker",
+            ["terminal"] = "Terminal",
         },
         ["kr"] = new(StringComparer.Ordinal)
         {
@@ -23,6 +24,7 @@ public static class BriefingText
             ["laboratory"] = "연구소", ["labyrinth"] = "The Labyrinth",
             ["lighthouse"] = "등대", ["rezervbase"] = "리저브", ["shoreline"] = "해안가",
             ["tarkovstreets"] = "타르코프 시내", ["woods"] = "삼림", ["icebreaker"] = "아이스브레이커",
+            ["terminal"] = "터미널",
         },
         ["ru"] = new(StringComparer.Ordinal)
         {
@@ -30,6 +32,7 @@ public static class BriefingText
             ["laboratory"] = "Лаборатория", ["labyrinth"] = "Лабиринт",
             ["lighthouse"] = "Маяк", ["rezervbase"] = "Резерв", ["shoreline"] = "Берег",
             ["tarkovstreets"] = "Улицы Таркова", ["woods"] = "Лес", ["icebreaker"] = "Ледокол",
+            ["terminal"] = "Терминал",
         },
     };
 

@@ -74,6 +74,13 @@
       "internalNames": [
         "icebreaker"
       ]
+    },
+    {
+      "key": "terminal",
+      "internalNames": [
+        "Terminal",
+        "Terminal_ui"
+      ]
     }
   ]
 }

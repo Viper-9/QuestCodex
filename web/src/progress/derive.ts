@@ -200,7 +200,7 @@ export function filterNeedRows(
 /** 맵 탭 순서. 키는 feature/quest-map 과 같은 locations 폴더 키 — 표시 이름은 i18n map.name.<key> */
 export const MAP_ORDER: readonly string[] = [
   'bigmap', 'factory4_day', 'woods', 'shoreline', 'interchange', 'rezervbase',
-  'lighthouse', 'tarkovstreets', 'sandbox', 'laboratory', 'labyrinth', 'icebreaker',
+  'lighthouse', 'tarkovstreets', 'sandbox', 'laboratory', 'labyrinth', 'icebreaker', 'terminal',
 ]
 
 /** 같은 맵의 변종(주간·야간 공장, 그라운드 제로 저레벨·고레벨, 시작 구역)은 한 탭 */
