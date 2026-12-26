@@ -21,6 +21,18 @@
     <InternalsVisibleTo Include="QuestCodex.Tests" />
   </ItemGroup>
 
+  <!-- ModMetadata 의 버전을 Directory.Build.props 의 <Version> 하나로 맞춘다. 클라이언트 플러그인과 같은 방식. -->
+  <Target Name="GenerateBuildInfo" BeforeTargets="BeforeCompile">
+    <PropertyGroup>
+      <BuildInfoFile>$(IntermediateOutputPath)BuildInfo.g.cs</BuildInfoFile>
+    </PropertyGroup>
+    <WriteLinesToFile File="$(BuildInfoFile)" Lines="namespace QuestCodex { internal static class BuildInfo { internal const string Version = &quot;$(Version)&quot;%3B } }" Overwrite="true" WriteOnlyWhenDifferent="true" />
+    <ItemGroup>
+      <Compile Include="$(BuildInfoFile)" />
+      <FileWrites Include="$(BuildInfoFile)" />
+    </ItemGroup>
+  </Target>
+
   <!-- web/dist 를 복사해 둔 wwwroot/ 를 빌드 출력에 동봉한다 (.vite/manifest.json 포함). -->
   <Target Name="CopyWwwroot" AfterTargets="Build">
     <ItemGroup>

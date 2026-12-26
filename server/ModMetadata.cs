@@ -1,4 +1,3 @@
-using System.Reflection;
 using SPTarkov.Server.Core.Models.Spt.Mod;
 using SPTarkov.Server.Web;
 
@@ -10,11 +9,11 @@ namespace QuestCodex;
 /// </summary>
 public record ModMetadata : IModMetadata, IModBlazorMetadata
 {
-    /// <summary>Directory.Build.props 의 &lt;Version&gt; 이 어셈블리 InformationalVersion 으로 들어온다.</summary>
-    public static string AssemblyVersion { get; } =
-        typeof(ModMetadata).Assembly
-            .GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion
-        ?? "0.0.0";
+    /// <summary>
+    /// Directory.Build.props 의 &lt;Version&gt; 을 빌드 때 상수로 만든 것(QuestCodex.csproj 의 GenerateBuildInfo).
+    /// Forge 의 버전 검사는 DLL 을 실행하지 않고 생성자의 문자열만 읽어서, 실행 중에 구하면 실패한다.
+    /// </summary>
+    public const string AssemblyVersion = BuildInfo.Version;
 
     public string ModGuid { get; init; } = "com.viper.questcodex";
     public string Name { get; init; } = "QuestCodex";
