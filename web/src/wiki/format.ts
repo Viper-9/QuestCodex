@@ -18,6 +18,8 @@ export interface TextPart {
 export interface FormattedLine {
   parts: TextPart[]
   tone: Tone
+  /** 줄 아래 접어 두는 목록(추가 보상과 같은 모양) */
+  sub?: { label: string; lines: FormattedLine[] }
 }
 
 const plain = (text: string, tone: Tone = 'normal'): FormattedLine => ({ parts: [{ text }], tone })
@@ -71,6 +73,8 @@ export function formatRequirement(r: Requirement, lookup: NameLookup, t: T): For
   switch (r.kind) {
     case 'level':
       return plain(t('fmt.level', { compare: r.compare, value: r.value }))
+    case 'prestige':
+      return plain(t('fmt.prestige', { value: r.compare === '==' ? r.value : `${r.compare} ${r.value}` }))
     case 'quest': {
       const step = lookup.step?.(r.questId)
       if (!step && !r.resolved) return plain(t('fmt.unknownQuest', { id: shortId(r.questId) }), 'warn')
@@ -85,6 +89,22 @@ export function formatRequirement(r: Requirement, lookup: NameLookup, t: T): For
       return plain(t('fmt.loyalty', { trader: lookup.traderName(r.traderId), compare: r.compare, value: r.value }))
     case 'traderStanding':
       return plain(t('fmt.standing', { trader: lookup.traderName(r.traderId), compare: r.compare, value: r.value }))
+    case 'questGroup': {
+      const name = (id: string) => lookup.questName(id) ?? id
+      const lines = r.quests
+        .map((slot) => [...slot].sort((a, b) => name(a).localeCompare(name(b))))
+        .sort((a, b) => name(a[0]).localeCompare(name(b[0])))
+        .map((slot): FormattedLine => ({
+          parts: slot.flatMap((id, i) => [...(i > 0 ? [{ text: t('fmt.questStatusOr') }] : []), { text: name(id), questId: id }]),
+          tone: 'normal',
+        }))
+      return {
+        ...plain(t('fmt.questGroup', { trader: lookup.traderName(r.traderId), tier: r.tier, n: r.value })),
+        sub: lines.length > 0 ? { label: t('fmt.questGroupList', { n: lines.length }), lines } : undefined,
+      }
+    }
+    case 'traderTalk':
+      return plain(t('fmt.traderTalk', { trader: lookup.traderName(r.traderId) }))
     case 'other':
       return r.text !== '' ? plain(r.text) : plain(otherConditionText(r.conditionType, r.targetName, t), 'muted')
   }
@@ -100,6 +120,7 @@ const OTHER_CONDITION_KEYS: Partial<Record<string, UiKey>> = {
  * 서버가 대상 아이템 이름만 주고 문장 조립은 여기서 한다. 잠김 사유 요약(progress/format)도 이걸 쓴다.
  */
 export function otherConditionText(conditionType: string, targetName: string | null, t: T): string {
+  if (conditionType === 'GlobalVariableValue') return t('fmt.unknownStart')   // 무엇이 켜는지 모르는 변수
   if (targetName === null) return conditionType
   const key = OTHER_CONDITION_KEYS[conditionType]
   return key ? t(key, { name: targetName }) : t('fmt.objectiveFallback', { type: conditionType, name: targetName })

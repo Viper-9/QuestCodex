@@ -531,6 +531,13 @@ describe('questTab / countTabs / filterProgressQuests', () => {
     })
     expect(sortForTab(Object.values(cat.quests), prog, 'locked').map((q) => q.id)).toEqual(['a', 'b', 'c', 'd', 'e', 'lv'])
   })
+  it('잠김: 상인 등급 퀘스트는 모자란 개수만큼 멀고, 막 채운 퀘스트는 맨 앞', () => {
+    const group = (value: number) => ({ requirements: [{ kind: 'questGroup' as const, traderId: 't1', tier: 1, value, compare: '>=', quests: [] }] })
+    const short = (need: number) => [{ kind: 'questGroup' as const, traderId: 't1', tier: 1, need, compare: '>=', current: 1 }]
+    const cat = catalog([quest('five', [], group(5)), quest('two', [], group(2)), quest('met', [], group(1)), quest('unknown', [])])
+    const prog = progress({ five: qp('Locked', {}, short(5)), two: qp('Locked', {}, short(2)), met: qp('Locked'), unknown: qp('Locked') })
+    expect(sortForTab(Object.values(cat.quests), prog, 'locked').map((q) => q.id)).toEqual(['met', 'two', 'five', 'unknown'])
+  })
   it('완료: 끝난 시각 최신순, 시각 없으면 맨 뒤', () => {
     const cat = catalog([quest('old', []), quest('none', []), quest('new', [])])
     const at = (finishTime: string | null): QuestProgress => ({ ...qp('Success'), finishTime })

@@ -13,8 +13,12 @@ export type FactionOnly = 'bear' | 'usec' | null
 export type Requirement =
   | { kind: 'quest'; questId: string; needStatuses: string[]; availableAfterSec: number; resolved: boolean }
   | { kind: 'level'; value: number; compare: string }
+  | { kind: 'prestige'; value: number; compare: string }
   | { kind: 'traderLoyalty'; traderId: string; value: number; compare: string }
   | { kind: 'traderStanding'; traderId: string; value: number; compare: string }
+  /** 그 상인의 그 등급 퀘스트를 value 개 완료. quests 의 한 칸은 몇 개를 끝내도 1개로 센다(진영별 짝 등) */
+  | { kind: 'questGroup'; traderId: string; tier: number; value: number; compare: string; quests: string[][] }
+  | { kind: 'traderTalk'; traderId: string }
   | { kind: 'other'; conditionType: string; text: string; targetName: string | null }   // text 가 비면 조건 로케일 없음
 
 export interface ItemRef {

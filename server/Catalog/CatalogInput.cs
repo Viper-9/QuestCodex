@@ -50,6 +50,8 @@ public sealed record CatalogInput(
     /// <summary>map → 서버 DB 의 보스 출현표·스폰 지점. BossSpawnBuilder 가 Catalog.Bosses 로 만든다.</summary>
     IReadOnlyDictionary<string, Models.LocationBosses>? LocationBosses = null,
     /// <summary>메인 스토리 챕터의 퀘스트 ID(TemplateTable.MainQuests). null 이면 챕터를 일반 퀘스트처럼 다룬다.</summary>
-    IReadOnlySet<string>? StoryChapterIds = null);
+    IReadOnlySet<string>? StoryChapterIds = null,
+    /// <summary>시작 조건 GlobalVariableValue 를 읽는 표. null 이면 해석하지 않고 other 로 낸다.</summary>
+    Requirements.StartVariables? StartVariables = null);
 
 public sealed record HandbookCategoryInput(string? ParentId, string? Icon);

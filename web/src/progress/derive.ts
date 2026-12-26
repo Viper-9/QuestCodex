@@ -31,6 +31,15 @@ export function isUnreachable(qp: QuestProgress): boolean {
     || (r.kind === 'quest' && isClosed(r.currentStatus) && !r.needStatuses.includes(r.currentStatus)))
 }
 
+/**
+ * 변수로 세는 시작 조건(상인 등급 퀘스트 개수·상인과 대화)을 막 채워 사유가 사라졌지만 게임이 아직 상태를 바꾸지 않은 퀘스트.
+ * 프로필에 없어 사유를 모르는 퀘스트와 구분한다.
+ */
+export function isJustMet(q: CatalogQuest | undefined, qp: QuestProgress): boolean {
+  return qp.status === 'Locked' && qp.lockReasons.length === 0
+    && q?.requirements.some((r) => r.kind === 'questGroup' || r.kind === 'traderTalk') === true
+}
+
 /** 아이템을 모을 가치가 있는 퀘스트: 끝나지 않았고 도달할 수 있다 */
 export function isPending(qp: QuestProgress): boolean {
   return !isClosed(qp.status) && !isUnreachable(qp)
@@ -654,9 +663,9 @@ export function questCompletion(q: CatalogQuest, qp: QuestProgress): number {
 /**
  * 잠김 탭의 단계: 0 = 사유를 앎, 2 = 사유를 모름(프로필에 없는 퀘스트), 3 = 도달 불가(다른 진영·닫힌 택일 분기)
  */
-function lockTier(qp: QuestProgress): number {
+function lockTier(q: CatalogQuest, qp: QuestProgress): number {
   if (isUnreachable(qp)) return 3
-  if (qp.lockReasons.length === 0) return 2
+  if (qp.lockReasons.length === 0) return isJustMet(q, qp) ? 0 : 2
   return 0
 }
 
@@ -678,6 +687,7 @@ function lockDistance(progress: ProfileProgress): (questId: string) => LockDista
     if (qp.status === 'Locked') {
       for (const r of qp.lockReasons) {
         if (r.kind === 'level') d.level = Math.max(d.level, r.need)
+        if (r.kind === 'questGroup') d.steps = Math.max(d.steps, r.need - r.current)   // 그 등급 퀘스트를 몇 개 더
         if (r.kind !== 'quest' || r.needStatuses.includes(r.currentStatus)) continue
         const pre = dist(r.questId)
         const finish = !r.needStatuses.some((x) => x === 'Started' || x === 'AvailableForFinish')
@@ -691,8 +701,8 @@ function lockDistance(progress: ProfileProgress): (questId: string) => LockDista
   return dist
 }
 
-/** 퀘스트·레벨 말고 남은 사유(상인 등급·평판 등) 수 */
-const otherReasons = (qp: QuestProgress) => qp.lockReasons.filter((r) => r.kind !== 'quest' && r.kind !== 'level').length
+/** 퀘스트·레벨(거리에 이미 들어 있다) 말고 남은 사유(상인 등급·평판 등) 수 */
+const otherReasons = (qp: QuestProgress) => qp.lockReasons.filter((r) => r.kind !== 'quest' && r.kind !== 'level' && r.kind !== 'questGroup').length
 
 /** 완료·실패 시각(ms). 없으면 -Infinity 라 최신순에서 맨 뒤 */
 function finishedAt(qp: QuestProgress): number {
@@ -714,7 +724,7 @@ export function sortForTab(quests: CatalogQuest[], progress: ProfileProgress, ta
       case 'active': return [q.id, [qp.status === 'AvailableForFinish' ? 0 : 1, -questCompletion(q, qp)]]
       case 'locked': {
         const d = dist!(q.id)
-        return [q.id, [lockTier(qp), Math.max(0, d.level - progress.level), d.steps, otherReasons(qp)]]
+        return [q.id, [lockTier(q, qp), Math.max(0, d.level - progress.level), d.steps, otherReasons(qp)]]
       }
       case 'done':
       case 'failed': return [q.id, [-finishedAt(qp)]]

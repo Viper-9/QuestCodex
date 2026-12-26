@@ -58,9 +58,28 @@ describe('formatRequirement (§4.1)', () => {
   it('quest resolved 인데 이름 조회 실패면 id 를 라벨로', () => {
     expect(lineText(formatRequirement({ kind: 'quest', questId: 'ghost', needStatuses: ['Success'], availableAfterSec: 0, resolved: true }, lookup, ko))).toBe('ghost 완료')
   })
+  it('questGroup: 한 줄 문구 + 접어 둘 퀘스트 목록(이름순, 변수를 같이 쓰는 퀘스트는 "또는" 한 줄)', () => {
+    const l = formatRequirement({ kind: 'questGroup', traderId: 'prapor', tier: 3, value: 2, compare: '>=', quests: [['debut'], ['ghost', 'checking']] }, lookup, ko)
+    expect(lineText(l)).toBe('Prapor LL3 퀘스트 2개 이상 완료')
+    expect(l.sub?.label).toBe('해당 퀘스트 (2)')
+    expect(l.sub?.lines.map((x) => x.parts)).toEqual([
+      [{ text: 'Checking', questId: 'checking' }, { text: ' 또는 ' }, { text: 'ghost', questId: 'ghost' }],
+      [{ text: 'Debut', questId: 'debut' }],
+    ])
+  })
+  it('traderTalk / 켜는 곳을 모르는 변수', () => {
+    expect(lineText(formatRequirement({ kind: 'traderTalk', traderId: 'skier' }, lookup, ko))).toBe('Skier에게 말 걸기')
+    const unknown = formatRequirement({ kind: 'other', conditionType: 'GlobalVariableValue', text: '', targetName: null }, lookup, ko)
+    expect(lineText(unknown)).toBe('시작 방법 알 수 없음')
+    expect(unknown.tone).toBe('muted')
+  })
   it('traderLoyalty / traderStanding', () => {
     expect(lineText(formatRequirement({ kind: 'traderLoyalty', traderId: 'prapor', value: 2, compare: '>=' }, lookup, ko))).toBe('Prapor 충성도 >= 2')
     expect(lineText(formatRequirement({ kind: 'traderStanding', traderId: 'skier', value: 0.5, compare: '>' }, lookup, ko))).toBe('Skier 평판 > 0.5')
+  })
+  it('prestige: 딱 그 단계면 숫자만, 아니면 비교 기호와 함께', () => {
+    expect(lineText(formatRequirement({ kind: 'prestige', value: 1, compare: '==' }, lookup, ko))).toBe('프레스티지 1')
+    expect(lineText(formatRequirement({ kind: 'prestige', value: 2, compare: '>=' }, lookup, ko))).toBe('프레스티지 >= 2')
   })
   it('other: text 있으면 text, 없으면 conditionType 회색', () => {
     expect(formatRequirement({ kind: 'other', conditionType: 'Skill', text: '근력 10', targetName: null }, lookup, ko)).toEqual({ parts: [{ text: '근력 10' }], tone: 'normal' })

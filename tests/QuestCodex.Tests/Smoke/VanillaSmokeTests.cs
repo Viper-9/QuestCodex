@@ -48,7 +48,7 @@ public class VanillaSmokeTests
 
         var input = new CatalogInput("en", "5.0.0", "test", quests, traders, items, en, en,
             new HashSet<MongoId>(), new HashSet<MongoId>(), quests.Keys.Select(k => k.ToString()).ToHashSet(), "5.0.0",
-            StoryChapterIds: StoryChapterIds());
+            StoryChapterIds: StoryChapterIds(), StartVariables: StartVariables());
 
         var catalog = CatalogBuilder.Build(input, DateTimeOffset.UtcNow);
 
@@ -77,6 +77,16 @@ public class VanillaSmokeTests
         Assert.Equal(2, punisher4.Objectives[0].Prep?.Weapons.Count);
         Assert.True(catalog.Quests["596b455186f77457cb50eccb"].Objectives[0].Prep?.Weapons.Count >= 10);
         Assert.Contains(punisher4.Objectives, o => o.Prep?.Item is { Action: "handover", FoundInRaid: true });
+
+        // 시작 조건 변수: 상인 단계 묶음 168, 상인과 대화 12, 켜는 곳이 없는 것 1(Network Provider - Part 1)
+        var starts = catalog.Quests.Values.SelectMany(q => q.Requirements.Select(r => (Quest: q, Requirement: r))).ToList();
+        var groups = starts.Select(x => x.Requirement).OfType<QuestGroupRequirement>().ToList();
+        Assert.Equal(168, groups.Count);
+        Assert.Equal(27, groups.Select(g => (g.TraderId, g.Tier)).Distinct().Count());
+        Assert.All(groups, g => Assert.True(g.Quests.Count >= g.Value, $"{g.TraderId} LL{g.Tier}: {g.Quests.Count} quests for {g.Value}"));
+        Assert.Equal(12, starts.Count(x => x.Requirement is TraderTalkRequirement));
+        Assert.Equal(["625d6ff5ddc94657c21a1625"],
+            starts.Where(x => x.Requirement is OtherRequirement { ConditionType: "GlobalVariableValue" }).Select(x => x.Quest.Id));
 
         // 스토리 챕터: 단계(하위 퀘스트)의 목표를 펼친다. 문구가 없는 목표는 남지 않는다
         var chapters = catalog.Quests.Values.Where(q => q.TraderId == StoryChapters.TraderId).ToList();
@@ -254,6 +264,12 @@ public class VanillaSmokeTests
 
     private static HashSet<string> StoryChapterIds()
         => Deserialize<MainQuestsList>(Path.Combine(DataDir, "templates", "mainQuests.json")).Chapters.Select(c => c.ChapterId.ToString()).ToHashSet();
+
+    private static QuestCodex.Catalog.Requirements.StartVariables StartVariables()
+        => QuestCodex.Catalog.Requirements.StartVariables.From(
+            Deserialize<List<VariableGroupData>>(Path.Combine(DataDir, "templates", "variableGroups.json")),
+            Deserialize<Dictionary<MongoId, QuestVariableGroup>>(Path.Combine(DataDir, "templates", "questVariables.json")).Values,
+            Deserialize<TraderDialogs>(Path.Combine(DataDir, "templates", "dialogue.json")));
 
     private static T Deserialize<T>(string path)
     {

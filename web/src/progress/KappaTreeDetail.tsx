@@ -48,7 +48,7 @@ export function KappaTreeDetail({ quest, catalog, progress, lookup, done, stats,
         quest={quest} catalog={catalog} lookup={lookup} branch={branches.get(quest.id)}
         onOpenDescription={openDialog.description} onOpenPrep={openDialog.prep} onOpenMap={openDialog.map} onJump={onJump}
         objectiveLines={objectiveLines(quest, qp, t)}
-        requirementLines={requirementLines(quest, qp, lookup, t)}
+        requirementLines={requirementLines(quest, qp, lookup, t, (id) => questProgress(progress, id).status)}
         actions={<>
           <button type="button" className="qc-btn" onClick={() => openDialog.chain(quest.id)}>{t('kappa.openChain')}</button>
           <button type="button" className="qc-btn" onClick={() => navigate('wiki', null, { quest: quest.id })}>{t('overview.openWiki')}</button>

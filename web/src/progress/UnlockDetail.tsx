@@ -136,6 +136,9 @@ function PlanCard({ plan, catalog, progress, lookup, modColors, onShowPath }: Ca
             {plan.traderReqs.map((r) => (
               <span key={r.traderId + r.kind}>{t(r.kind === 'loyalty' ? 'unlock.sum.loyalty' : 'unlock.sum.standing', { trader: lookup.traderName(r.traderId), n: r.value })}</span>
             ))}
+            {plan.groupReqs.map((r) => (
+              <span key={r.traderId + r.tier} className="qc-warn">{t('unlock.sum.group', { trader: lookup.traderName(r.traderId), tier: r.tier, n: r.missing })}</span>
+            ))}
           </>
         )}
         <button type="button" className="qc-link qc-ucard__path" onClick={onShowPath}>{t('unlock.sum.path')}</button>

@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace QuestCodex.Catalog.Models;
 
 public static class WarningCodes
@@ -23,7 +25,12 @@ public static class WarningCodes
 
 public sealed record CatalogWarning(string? QuestId, string Code, string Detail);
 
-public sealed record CatalogTrader(string Id, string Name, string? AvatarUrl, bool IsVanilla);
+public sealed record CatalogTrader(string Id, string Name, string? AvatarUrl, bool IsVanilla)
+{
+    /// <summary>레이드 안에서 만나는 상인(BTR 조종수·등대지기 등). 해금해 주는 보상이 없어 프로필의 unlocked 로 잠김을 판단하지 않는다.</summary>
+    [JsonIgnore]
+    public bool MetInRaid { get; init; }
+}
 
 public sealed record Objective(
     string ConditionId, string ConditionType, string Text, double? TargetCount, string? TargetName, ObjectivePrep? Prep = null)

@@ -7,6 +7,7 @@ import { assignModColors, type NameLookup } from '../wiki/derive'
 import { formatInt, stepName } from '../wiki/format'
 import { stepRef } from '../wiki/steps'
 import { CategoryBar, countBy } from './CategoryBar'
+import { isJustMet, questProgress } from './derive'
 import { lockReasonText, statusLabel } from './format'
 import { QuestLink } from './parts'
 import { filterUnlockRows, nextStep, UNLOCK_CHIPS, unlockCounts, unlockRows, type UnlockChip, type UnlockRow } from './unlock'
@@ -117,7 +118,9 @@ function UnlockTableRow({ row, catalog, progress, lookup, open, onToggle }: RowP
   const shown = row.best ?? row.plans.find((p) => p.state === 'unlocked' && p.source.kind === 'sale') ?? row.plans.find((p) => p.state === 'unlocked') ?? row.plans[0]
   const quest = catalog.quests[shown.source.questId]
   const now = row.best && nextStep(row.best)
-  const firstLock = row.best && !now ? progress.quests[row.best.steps[0]?.questId]?.lockReasons[0] : undefined
+  const firstId = row.best && !now ? row.best.steps[0]?.questId : undefined
+  const firstLock = firstId ? progress.quests[firstId]?.lockReasons[0] : undefined
+  const firstMet = firstId !== undefined && isJustMet(catalog.quests[firstId], questProgress(progress, firstId))
   const more = row.plans.filter((p) => p.state !== 'unlocked').length - 1
   return (
     <tr className={cls('qc-table__row', open && 'is-open')}>
@@ -139,6 +142,7 @@ function UnlockTableRow({ row, catalog, progress, lookup, open, onToggle }: RowP
         <td>
           {now && catalog.quests[now.questId] && <><QuestLink quest={catalog.quests[now.questId]} /> <span className="qc-muted">{statusLabel(now.status, t)}</span></>}
           {firstLock && <span className="qc-muted"><LockText reason={firstLock} catalog={catalog} lookup={lookup} /></span>}
+          {firstMet && <span className="qc-muted"><QuestLink quest={catalog.quests[firstId]} /> {t('lock.met')}</span>}
         </td>
       ) : (
         <td className="qc-muted">—</td>

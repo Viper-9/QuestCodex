@@ -81,6 +81,91 @@ public class ProgressBuilderTests
         Assert.Empty(bear.Quests[Id(3)].LockReasons);
     }
 
+    /// <summary>q1 은 Prapor(상인 화면), q2 는 Therapist 를 레이드 안 상인으로 둔 카탈로그.</summary>
+    private static QuestCodex.Catalog.Models.Catalog TraderGateCatalog()
+    {
+        var therapist = Trader(Therapist, "BTR");
+        therapist.AvailableInRaid = true;
+        var input = new CatalogInput("en", "5.0.0", "0.2.0",
+            new[] { Quest(Id(1), start: [LevelCond(Id(101), 5)]), Quest(Id(2), Therapist) }.ToDictionary(q => q.Id),
+            new Dictionary<MongoId, TraderBase> { [Prapor] = Trader(Prapor, "Prapor"), [Therapist] = therapist },
+            new Dictionary<MongoId, TemplateItem>(), new Dictionary<string, string>(), new Dictionary<string, string>(),
+            new HashSet<MongoId>(), new HashSet<MongoId>(), null, null);
+        return CatalogBuilder.Build(input, DateTimeOffset.UnixEpoch);
+    }
+
+    [Fact]
+    public void Locked_trader_comes_first_in_lock_reasons()
+    {
+        var pmc = Pmc(level: 3);
+        pmc.TradersInfo![Prapor] = new TraderInfo { Unlocked = false };
+
+        Assert.Equal(
+            [new TraderLockedLockReason(Prapor), new LevelLockReason(5, ">=", 3)],
+            ProgressBuilder.Build(TraderGateCatalog(), pmc, "p", false).Quests[Id(1)].LockReasons);
+
+        pmc.TradersInfo[Prapor].Unlocked = true;
+        Assert.Equal(new LevelLockReason(5, ">=", 3),
+            Assert.Single(ProgressBuilder.Build(TraderGateCatalog(), pmc, "p", false).Quests[Id(1)].LockReasons));
+    }
+
+    /// <summary>게임은 상인이 잠겨 있어도 조건을 채운 퀘스트를 AvailableForStart 로 저장한다(실측 2026-12-27). 받을 수 없으니 잠김으로 낸다.</summary>
+    [Fact]
+    public void Available_quest_of_a_locked_trader_is_reported_as_locked()
+    {
+        var pmc = Pmc(level: 10);
+        pmc.Quests!.Add(ProfileQuest(Id(1), QuestStatusEnum.AvailableForStart));
+        pmc.TradersInfo![Prapor] = new TraderInfo { Unlocked = false };
+
+        var p = ProgressBuilder.Build(TraderGateCatalog(), pmc, "p", false);
+
+        Assert.Equal("Locked", p.Quests[Id(1)].Status);
+        Assert.Equal(new TraderLockedLockReason(Prapor), Assert.Single(p.Quests[Id(1)].LockReasons));
+        Assert.Equal((0, 1), (p.TraderStats[Prapor].AvailableForStart, p.TraderStats[Prapor].Locked));
+    }
+
+    [Fact]
+    public void Locked_trader_does_not_touch_a_started_quest()
+    {
+        var pmc = Pmc(level: 10);
+        pmc.Quests!.Add(ProfileQuest(Id(1), QuestStatusEnum.Started));
+        pmc.TradersInfo![Prapor] = new TraderInfo { Unlocked = false };
+
+        var q = ProgressBuilder.Build(TraderGateCatalog(), pmc, "p", false).Quests[Id(1)];
+
+        Assert.Equal("Started", q.Status);
+        Assert.Empty(q.LockReasons);
+    }
+
+    /// <summary>BTR 조종수·등대지기처럼 레이드에서 만나는 상인은 해금해 주는 보상이 없어 unlocked 가 뜻을 갖지 않는다.</summary>
+    [Fact]
+    public void Traders_met_in_raid_are_never_reported_as_locked()
+    {
+        var pmc = Pmc(level: 10);
+        pmc.Quests!.Add(ProfileQuest(Id(2), QuestStatusEnum.AvailableForStart));
+        pmc.TradersInfo![Therapist] = new TraderInfo { Unlocked = false };
+
+        Assert.Equal("AvailableForStart", ProgressBuilder.Build(TraderGateCatalog(), pmc, "p", false).Quests[Id(2)].Status);
+    }
+
+    [Fact]
+    public void Prestige_requirement_reads_the_pve_prestige_level()
+    {
+        var input = new CatalogInput("en", "5.0.0", "0.2.0",
+            new[] { Quest(Id(1), start: [LevelCond(Id(101), 1, "==")]) }.ToDictionary(q => q.Id),
+            new Dictionary<MongoId, TraderBase> { [Prapor] = Trader(Prapor, "Prapor") },
+            new Dictionary<MongoId, TemplateItem>(), new Dictionary<string, string>(), new Dictionary<string, string>(),
+            new HashSet<MongoId>(), new HashSet<MongoId>(), null, null);
+        input.Quests[Id(1)].Conditions!.AvailableForStart![0].ConditionType = "PrestigeLevel";
+        var cat = CatalogBuilder.Build(input, DateTimeOffset.UnixEpoch);
+        var pmc = Pmc();
+
+        Assert.Equal(new PrestigeLockReason(1, "==", 0), Assert.Single(ProgressBuilder.Build(cat, pmc, "p", false).Quests[Id(1)].LockReasons));
+
+        pmc.Info!.PrestigeLevels = new() { ["pve"] = 1 };
+        Assert.Empty(ProgressBuilder.Build(cat, pmc, "p", false).Quests[Id(1)].LockReasons);
+    }
+
     [Fact]
     public void Other_requirement_is_reported_as_other_reason()
         => Assert.Equal(new OtherLockReason("Skill", ""), Assert.Single(ProgressBuilder.Build(Cat, Pmc(), "p", false).Quests[Id(5)].LockReasons));

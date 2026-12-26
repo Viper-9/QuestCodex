@@ -250,7 +250,7 @@ public static class CatalogBuilder
             avatar = null;
         }
 
-        return new CatalogTrader(id, name, avatar, VanillaTraderIds.Contains(id));
+        return new CatalogTrader(id, name, avatar, VanillaTraderIds.Contains(id)) { MetInRaid = tb.AvailableInRaid == true };
     }
 
     private static CatalogQuest BuildQuest(
@@ -286,10 +286,12 @@ public static class CatalogBuilder
             : null;
 
         var requirements = (quest.Conditions.AvailableForStart ?? [])
-            .Select(c => RequirementParser.Parse(c, locale, input.Quests, warnings, questId))
+            .Select(c => (c.ConditionType == StartVariables.ConditionType ? input.StartVariables?.Parse(c, quest, input.Quests, hidden) : null)
+                         ?? RequirementParser.Parse(c, locale, input.Quests, warnings, questId))
             // 숨긴 퀘스트는 카탈로그에 없으니 화면이 이름을 찾지 못한다. 없는 퀘스트처럼 표시하되 데이터 오류는 아니므로 경고하지 않는다.
             .Select(r => r is QuestRequirement q && hidden.Contains(q.QuestId) ? q with { Resolved = false } : r)
             .ToList();
+        AddTierLoyalty(requirements, traderId, quest.TierAccessory ?? 0);
 
         var prerequisites = requirements.OfType<QuestRequirement>().Select(r => r.QuestId).Distinct().ToList();
         var minLevel = requirements.OfType<LevelRequirement>().Select(r => (int?)Math.Round(r.Value)).Min();
@@ -341,6 +343,19 @@ public static class CatalogBuilder
             Objectives = objectives,
             Rewards = rewards,
         };
+    }
+
+    /// <summary>
+    /// SPT 5.0 은 tierAccessory 가 2 이상이면 시작 조건에 없어도 상인 등급을 검사한다(QuestHelper). 빠져 있는 퀘스트가 많아
+    /// 맨 앞에 채운다 — 등급이 모자라면 다른 조건보다 먼저 풀어야 한다.
+    /// </summary>
+    private static void AddTierLoyalty(List<Requirement> requirements, string traderId, int tier)
+    {
+        if (tier <= 1) return;
+        var own = requirements.OfType<TraderLoyaltyRequirement>().Where(r => r.TraderId == traderId && r.Compare is ">=" or ">").ToList();
+        if (own.Any(r => r.Value >= tier)) return;
+        requirements.RemoveAll(own.Contains);
+        requirements.Insert(0, new TraderLoyaltyRequirement(traderId, tier, ">="));
     }
 
     /// <summary>

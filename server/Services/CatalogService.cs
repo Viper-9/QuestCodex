@@ -202,7 +202,9 @@ public class CatalogService(
             LocationExits: locations.Exits,
             LocationBosses: locations.Bosses,
             LootSources: loot.LootSources,
-            StoryChapterIds: templateTable.MainQuests.Chapters.Select(c => c.ChapterId.ToString()).ToHashSet(StringComparer.Ordinal));
+            StoryChapterIds: templateTable.MainQuests.Chapters.Select(c => c.ChapterId.ToString()).ToHashSet(StringComparer.Ordinal),
+            StartVariables: QuestCodex.Catalog.Requirements.StartVariables.From(
+                templateTable.VariableGroups, templateTable.QuestVariables.Values, templateTable.Dialogue));
 
         var catalog = CatalogBuilder.Build(input, started);
 

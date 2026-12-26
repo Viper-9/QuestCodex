@@ -20,7 +20,7 @@ import {
   countTabByTrader, countTabs, filterProgressQuests, firstOpenObjective, handoverReady, isPending, isUnreachable, QUEST_TABS, questProgress,
   questTab, tradersWithQuests, type QuestTab,
 } from './derive'
-import { lockReasonText, requirementLines } from './format'
+import { lockSummary, requirementLines } from './format'
 import { Counter, objectiveLines, QuestLink } from './parts'
 
 interface OverviewViewProps {
@@ -266,7 +266,7 @@ function QuestTable({ catalog, progress, lookup, traderOrder, highlight }: Quest
                     reveal={revealOf(q)} stepStatus={(id) => qp.steps?.[id]}
                     onOpenDescription={setDialogId} onOpenPrep={setPrepId} onOpenMap={setMapId} onJump={jumpTo}
                     objectiveLines={objectiveLines(shown(q), qp, t)}
-                    requirementLines={requirementLines(q, qp, lookup, t)}
+                    requirementLines={requirementLines(q, qp, lookup, t, (id) => questProgress(progress, id).status)}
                     followups={followups}
                     actions={
                       <button type="button" className="qc-btn" onClick={() => navigate('wiki', null, { quest: q.id })}>{t('overview.openWiki')}</button>
@@ -326,7 +326,7 @@ export function QuestLine({ quest, qp, lookup, open, flash, modColor, onToggle, 
   const unreachable = locked && isUnreachable(qp)
   const first = firstOpenObjective(quest, qp)
   let summary: string | null = null
-  if (locked) summary = qp.lockReasons[0] ? lockReasonText(qp.lockReasons[0], lookup, t) : null
+  if (locked) summary = lockSummary(quest, qp, lookup, t)
   // 진행 중인 단계가 없는 챕터를 "모든 목표 완료"로 적지 않는다
   else if (qp.status === 'Started') summary = first ? lineText(formatObjective(first, t)) : hasSteps(quest) ? null : t('overview.allDone')
 
