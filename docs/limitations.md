@@ -25,10 +25,9 @@ no file trace, so their source mod can't be identified. Those get a generic `mod
 ## Quest map coverage
 
 - A few quests have no location data, so their objectives don't appear on the map.
-- Mod quests show on the map only when the mod defines its zones in data the server can read, or when
-  QuestCodex already ships their positions (the Icebreaker quests do).
-- Maps a mod adds are drawn only when QuestCodex ships a map for them (currently the Icebreaker and the
-  expanded Interchange).
+- Mod quests show on the map only when they use the game's own quest zones, or when the mod defines its zones
+  in data the server can read.
+- Maps a mod adds aren't drawn. QuestCodex only has maps for the game's own locations.
 - Extract and transit positions come from bundled data, so an extract a mod adds or moves may be missing
   or misplaced.
 - QuestCodex doesn't track which keys you own. Lock icons tell you which key a door needs, nothing more.

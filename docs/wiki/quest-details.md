@@ -55,8 +55,7 @@ bring it.
 
 ### Icebreaker
 
-The Icebreaker map is ready ahead of SPT v5. Until then, it shows up as soon as your server has the
-Icebreaker location, for example from a mod that adds it.
+The Icebreaker map shows a few things the other maps don't have.
 
 - Floors are the ship's decks (`Deck -3` to `Deck 10`)
 - Besides key and keycard doors, the door tooltip covers keypad doors (with the code when it's fixed),
@@ -64,11 +63,6 @@ Icebreaker location, for example from a mod that adds it.
 - Repair objectives that point at a switch, like the breaker panels in Wiring the Vessel, get markers too
 
 [![Icebreaker map for Wiring the Vessel](../assets/images/wiki-quest-map-icebreaker.png)](../assets/images/wiki-quest-map-icebreaker.png)
-
-### Expanded Interchange
-
-If a mod that expands Interchange is loaded, the map and its quest zones, areas and locked doors switch to
-the expanded version, and the tab reads **Interchange (Expanded)**. Without it, nothing changes.
 
 ## Branch warnings
 
