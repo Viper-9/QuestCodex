@@ -81,6 +81,91 @@ public class ProgressBuilderTests
         Assert.Empty(bear.Quests[Id(3)].LockReasons);
     }
 
+    /// <summary>q1 은 Prapor(상인 화면), q2 는 Therapist 를 레이드 안 상인으로 둔 카탈로그.</summary>
+    private static QuestCodex.Catalog.Models.Catalog TraderGateCatalog()
+    {
+        var therapist = Trader(Therapist, "BTR");
+        therapist.AvailableInRaid = true;
+        var input = new CatalogInput("en", "5.0.0", "0.2.0",
+            new[] { Quest(Id(1), start: [LevelCond(Id(101), 5)]), Quest(Id(2), Therapist) }.ToDictionary(q => q.Id),
+            new Dictionary<MongoId, TraderBase> { [Prapor] = Trader(Prapor, "Prapor"), [Therapist] = therapist },
+            new Dictionary<MongoId, TemplateItem>(), new Dictionary<string, string>(), new Dictionary<string, string>(),
+            new HashSet<MongoId>(), new HashSet<MongoId>(), null, null);
+        return CatalogBuilder.Build(input, DateTimeOffset.UnixEpoch);
+    }
+
+    [Fact]
+    public void Locked_trader_comes_first_in_lock_reasons()
+    {
+        var pmc = Pmc(level: 3);
+        pmc.TradersInfo![Prapor] = new TraderInfo { Unlocked = false };
+
+        Assert.Equal(
+            [new TraderLockedLockReason(Prapor), new LevelLockReason(5, ">=", 3)],
+            ProgressBuilder.Build(TraderGateCatalog(), pmc, "p", false).Quests[Id(1)].LockReasons);
+
+        pmc.TradersInfo[Prapor].Unlocked = true;
+        Assert.Equal(new LevelLockReason(5, ">=", 3),
+            Assert.Single(ProgressBuilder.Build(TraderGateCatalog(), pmc, "p", false).Quests[Id(1)].LockReasons));
+    }
+
+    /// <summary>게임은 상인이 잠겨 있어도 조건을 채운 퀘스트를 AvailableForStart 로 저장한다(실측 2026-12-27). 받을 수 없으니 잠김으로 낸다.</summary>
+    [Fact]
+    public void Available_quest_of_a_locked_trader_is_reported_as_locked()
+    {
+        var pmc = Pmc(level: 10);
+        pmc.Quests!.Add(ProfileQuest(Id(1), QuestStatusEnum.AvailableForStart));
+        pmc.TradersInfo![Prapor] = new TraderInfo { Unlocked = false };
+
+        var p = ProgressBuilder.Build(TraderGateCatalog(), pmc, "p", false);
+
+        Assert.Equal("Locked", p.Quests[Id(1)].Status);
+        Assert.Equal(new TraderLockedLockReason(Prapor), Assert.Single(p.Quests[Id(1)].LockReasons));
+        Assert.Equal((0, 1), (p.TraderStats[Prapor].AvailableForStart, p.TraderStats[Prapor].Locked));
+    }
+
+    [Fact]
+    public void Locked_trader_does_not_touch_a_started_quest()
+    {
+        var pmc = Pmc(level: 10);
+        pmc.Quests!.Add(ProfileQuest(Id(1), QuestStatusEnum.Started));
+        pmc.TradersInfo![Prapor] = new TraderInfo { Unlocked = false };
+
+        var q = ProgressBuilder.Build(TraderGateCatalog(), pmc, "p", false).Quests[Id(1)];
+
+        Assert.Equal("Started", q.Status);
+        Assert.Empty(q.LockReasons);
+    }
+
+    /// <summary>BTR 조종수·등대지기처럼 레이드에서 만나는 상인은 해금해 주는 보상이 없어 unlocked 가 뜻을 갖지 않는다.</summary>
+    [Fact]
+    public void Traders_met_in_raid_are_never_reported_as_locked()
+    {
+        var pmc = Pmc(level: 10);
+        pmc.Quests!.Add(ProfileQuest(Id(2), QuestStatusEnum.AvailableForStart));
+        pmc.TradersInfo![Therapist] = new TraderInfo { Unlocked = false };
+
+        Assert.Equal("AvailableForStart", ProgressBuilder.Build(TraderGateCatalog(), pmc, "p", false).Quests[Id(2)].Status);
+    }
+
+    [Fact]
+    public void Prestige_requirement_reads_the_pve_prestige_level()
+    {
+        var input = new CatalogInput("en", "5.0.0", "0.2.0",
+            new[] { Quest(Id(1), start: [LevelCond(Id(101), 1, "==")]) }.ToDictionary(q => q.Id),
+            new Dictionary<MongoId, TraderBase> { [Prapor] = Trader(Prapor, "Prapor") },
+            new Dictionary<MongoId, TemplateItem>(), new Dictionary<string, string>(), new Dictionary<string, string>(),
+            new HashSet<MongoId>(), new HashSet<MongoId>(), null, null);
+        input.Quests[Id(1)].Conditions!.AvailableForStart![0].ConditionType = "PrestigeLevel";
+        var cat = CatalogBuilder.Build(input, DateTimeOffset.UnixEpoch);
+        var pmc = Pmc();
+
+        Assert.Equal(new PrestigeLockReason(1, "==", 0), Assert.Single(ProgressBuilder.Build(cat, pmc, "p", false).Quests[Id(1)].LockReasons));
+
+        pmc.Info!.PrestigeLevels = new() { ["pve"] = 1 };
+        Assert.Empty(ProgressBuilder.Build(cat, pmc, "p", false).Quests[Id(1)].LockReasons);
+    }
+
     [Fact]
     public void Other_requirement_is_reported_as_other_reason()
         => Assert.Equal(new OtherLockReason("Skill", ""), Assert.Single(ProgressBuilder.Build(Cat, Pmc(), "p", false).Quests[Id(5)].LockReasons));
@@ -138,55 +223,6 @@ public class ProgressBuilderTests
         Assert.True(objs[Id(402)].Done);
         Assert.Equal(new ObjectiveProgress(2, 2, true), objs[Id(403)]);   // 카운터가 목표보다 작아도 완료면 current = target
         Assert.Equal(new ObjectiveProgress(0, 3, false), objs[Id(401)]);
-    }
-
-    private static QuestCodex.Catalog.Models.Catalog CatalogWithGroup()
-    {
-        var q = Quest(Id(1), finish: [FinishCond(Id(11), "PlaceBeacon", 1), FinishCond(Id(12), "PlaceBeacon", 1), FinishCond(Id(13), "CounterCreator", 1)]);
-        return CatalogBuilder.Build(new CatalogInput("en", "4.1.5", "0.2.0",
-            new Dictionary<MongoId, Quest> { [q.Id] = q },
-            new Dictionary<MongoId, TraderBase> { [Prapor] = Trader(Prapor, "Prapor") },
-            new Dictionary<MongoId, TemplateItem>(), new Dictionary<string, string>(), new Dictionary<string, string>(),
-            new HashSet<MongoId>(), new HashSet<MongoId>(), null, null,
-            AlternativeGroups: [new AlternativeGroup(Id(1).ToString(), [Id(11).ToString(), Id(12).ToString()])]), DateTimeOffset.UnixEpoch);
-    }
-
-    /// <summary>합쳐진 목표의 ID 는 첫 선택지지만, 어느 선택지를 끝내도 끝난 것이다.</summary>
-    [Fact]
-    public void Any_completed_option_finishes_the_merged_objective()
-    {
-        var pmc = Pmc();
-        var entry = ProfileQuest(Id(1), QuestStatusEnum.Started);
-        entry.CompletedConditions = [Id(12)];
-        pmc.Quests!.Add(entry);
-
-        var objs = ProgressBuilder.Build(CatalogWithGroup(), pmc, "p", false).Quests[Id(1)].Objectives;
-
-        Assert.Equal(new ObjectiveProgress(1, 1, true), objs[Id(11)]);
-        Assert.False(objs[Id(13)].Done);
-    }
-
-    [Fact]
-    public void Counter_of_any_option_counts_for_the_merged_objective()
-    {
-        var pmc = Pmc();
-        pmc.Quests!.Add(ProfileQuest(Id(1), QuestStatusEnum.Started));
-        pmc.TaskConditionCounters![Id(900)] = new TaskConditionCounter { Id = Id(12), Value = 1 };
-
-        var objs = ProgressBuilder.Build(CatalogWithGroup(), pmc, "p", false).Quests[Id(1)].Objectives;
-
-        Assert.Equal(new ObjectiveProgress(1, 1, true), objs[Id(11)]);
-    }
-
-    [Fact]
-    public void Merged_objective_is_open_until_an_option_is_done()
-    {
-        var pmc = Pmc();
-        pmc.Quests!.Add(ProfileQuest(Id(1), QuestStatusEnum.Started));
-
-        var objs = ProgressBuilder.Build(CatalogWithGroup(), pmc, "p", false).Quests[Id(1)].Objectives;
-
-        Assert.Equal(new ObjectiveProgress(0, 1, false), objs[Id(11)]);
     }
 
     [Fact]
@@ -248,6 +284,29 @@ public class ProgressBuilderTests
         var p = ProgressBuilder.Build(Cat, pmc, "p", false);
         Assert.Equal(WarningCodes.OrphanQuest, Assert.Single(p.Warnings).Code);
         Assert.False(p.Quests.ContainsKey(Id(999)));
+    }
+
+    /// <summary>카탈로그가 숨긴 내부 퀘스트(이름 없는 바닐라)도 프로필에는 있고, 보이는 퀘스트의 선행 조건으로 쓰인다.</summary>
+    [Fact]
+    public void Hidden_prerequisite_counts_from_the_profile_without_an_orphan_warning()
+    {
+        var hidden = Quest(Id(1));
+        var next = Quest(Id(2), start: [QuestCond(Id(21), Id(1))]);
+        next.Localization = new() { ["en"] = new() { [$"{Id(2)} name"] = "Debut" } };
+        var catalog = CatalogBuilder.Build(new CatalogInput("en", "5.0.0", "0.2.0",
+            new Dictionary<MongoId, Quest> { [hidden.Id] = hidden, [next.Id] = next },
+            new Dictionary<MongoId, TraderBase> { [Prapor] = Trader(Prapor, "Prapor") },
+            new Dictionary<MongoId, TemplateItem>(), new Dictionary<string, string>(), new Dictionary<string, string>(),
+            new HashSet<MongoId>(), new HashSet<MongoId>(), new HashSet<string> { Id(1), Id(2) }, "5.0.0"), DateTimeOffset.UnixEpoch);
+        var pmc = Pmc();
+        Assert.IsType<QuestLockReason>(Assert.Single(ProgressBuilder.Build(catalog, pmc, "p", false).Quests[Id(2)].LockReasons));
+
+        pmc.Quests!.Add(ProfileQuest(Id(1), QuestStatusEnum.Success));
+        var progress = ProgressBuilder.Build(catalog, pmc, "p", false);
+
+        Assert.Empty(progress.Quests[Id(2)].LockReasons);
+        Assert.Empty(progress.Warnings);
+        Assert.False(progress.Quests.ContainsKey(Id(1)));
     }
 
     [Fact]

@@ -2,8 +2,9 @@ import type { CatalogQuest, Requirement } from '../api/catalog'
 import type { LockReason, QuestProgress, QuestStatus } from '../api/progress'
 import type { T, UiKey } from '../i18n/index'
 import type { NameLookup } from '../wiki/derive'
-import { formatInt, formatRequirement, otherConditionText } from '../wiki/format'
+import { formatInt, formatRequirement, missingQuestName, otherConditionText, stepName } from '../wiki/format'
 import type { ListLine } from '../wiki/LineList'
+import { isJustMet } from './derive'
 
 // 진행현황 표시 문자열. wiki/format.ts 와 같은 규칙 — t 를 인자로 받아 React 없이 테스트된다.
 
@@ -36,17 +37,27 @@ function num(n: number): string {
 
 export function lockReasonText(r: LockReason, lookup: NameLookup, t: T): string {
   switch (r.kind) {
-    case 'quest':
+    case 'quest': {
+      const step = lookup.step?.(r.questId)
       return t('lock.quest', {
-        quest: lookup.questName(r.questId) ?? r.questId,
+        quest: step ? stepName(step, t) : lookup.questName(r.questId) ?? missingQuestName(r.questId, lookup, t),
         need: r.needStatuses.map((s) => statusLabel(s, t)).join('/'),
       })
+    }
     case 'level':
       return t('lock.level', { need: r.need })
     case 'traderLoyalty':
       return t('lock.loyalty', { trader: lookup.traderName(r.traderId), need: r.need, now: r.current })
     case 'traderStanding':
       return t('lock.standing', { trader: lookup.traderName(r.traderId), need: num(r.need), now: num(r.current) })
+    case 'questGroup':
+      return t('lock.questGroup', { trader: lookup.traderName(r.traderId), tier: r.tier, need: r.need, now: r.current })
+    case 'traderTalk':
+      return t('lock.traderTalk', { trader: lookup.traderName(r.traderId) })
+    case 'traderLocked':
+      return t('lock.traderLocked', { trader: lookup.traderName(r.traderId) })
+    case 'prestige':
+      return t('lock.prestige', { need: r.need, now: r.current })
     case 'faction':
       return t('lock.faction', { side: r.need.toUpperCase() })
     case 'other':
@@ -54,14 +65,24 @@ export function lockReasonText(r: LockReason, lookup: NameLookup, t: T): string 
   }
 }
 
-/** 잠김 사유가 가리키는 시작 조건인가. faction 은 시작 조건이 아니라 퀘스트 속성이라 짝이 없다. */
+/** 잠긴 퀘스트의 한 줄 요약: 첫 잠김 사유. 사유를 모르면 null */
+export function lockSummary(quest: CatalogQuest, qp: QuestProgress, lookup: NameLookup, t: T): string | null {
+  if (qp.lockReasons.length > 0) return lockReasonText(qp.lockReasons[0], lookup, t)
+  return isJustMet(quest, qp) ? t('lock.met') : null
+}
+
+/** 잠김 사유가 가리키는 시작 조건인가. faction·traderLocked 는 시작 조건이 아니라 퀘스트·상인 속성이라 짝이 없다. */
 function sameCondition(req: Requirement, r: LockReason): boolean {
   switch (r.kind) {
     case 'quest': return req.kind === 'quest' && req.questId === r.questId
     case 'level': return req.kind === 'level'
     case 'traderLoyalty': return req.kind === 'traderLoyalty' && req.traderId === r.traderId
     case 'traderStanding': return req.kind === 'traderStanding' && req.traderId === r.traderId
+    case 'questGroup': return req.kind === 'questGroup' && req.traderId === r.traderId && req.tier === r.tier
+    case 'traderTalk': return req.kind === 'traderTalk' && req.traderId === r.traderId
     case 'other': return req.kind === 'other' && req.conditionType === r.conditionType
+    case 'prestige': return req.kind === 'prestige'
+    case 'traderLocked':
     case 'faction': return false
   }
 }
@@ -71,8 +92,12 @@ function reasonNow(r: LockReason): string | null {
   switch (r.kind) {
     case 'quest': return null // 선행 퀘스트 상태는 줄 내용과 헷갈려 숨김
     case 'level':
+    case 'prestige':
+    case 'questGroup':
     case 'traderLoyalty': return formatInt(r.current)
     case 'traderStanding': return num(r.current)
+    case 'traderTalk':
+    case 'traderLocked':
     case 'faction':
     case 'other': return null
   }
@@ -80,10 +105,16 @@ function reasonNow(r: LockReason): string | null {
 
 /**
  * 펼친 행의 시작 조건 줄. 잠긴 퀘스트만 서버의 잠김 사유와 짝지어 미충족(✗ + 현재 값)을 표시한다.
+ * 접힌 퀘스트 목록에서 이미 끝낸 것(statusOf)은 끝난 목표와 같은 모양으로 둔다.
  * 서버는 못 채운 조건만 주므로 짝이 없는 조건은 충족으로 본다. 짝이 없는 사유(진영 등)는 끝에 덧붙인다.
  */
-export function requirementLines(quest: CatalogQuest, qp: QuestProgress, lookup: NameLookup, t: T): ListLine[] {
-  const lines: ListLine[] = quest.requirements.map((r) => formatRequirement(r, lookup, t))
+export function requirementLines(quest: CatalogQuest, qp: QuestProgress, lookup: NameLookup, t: T, statusOf?: (questId: string) => QuestStatus): ListLine[] {
+  const lines: ListLine[] = quest.requirements.map((r) => {
+    const line = formatRequirement(r, lookup, t)
+    if (!line.sub) return line
+    const finished = (l: ListLine) => l.parts.some((p) => p.questId !== undefined && statusOf?.(p.questId) === 'Success')
+    return { ...line, sub: { ...line.sub, lines: line.sub.lines.map((l) => (finished(l) ? { ...l, state: 'done' } : l)) } }
+  })
   if (qp.status !== 'Locked') return lines
   const taken = new Set<number>()
   for (const reason of qp.lockReasons) {

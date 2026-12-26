@@ -1,33 +1,47 @@
+using System;
 using BepInEx;
 using BepInEx.Configuration;
-using SPT.Common.Http;
+using BepInEx.Unity.IL2CPP;
+using BepInEx.Unity.IL2CPP.Configuration;
+using SPTushonka.Common.Http;
 using UnityEngine;
 
 namespace QuestCodex.Overlay;
 
 /// <summary>
-/// Opens QuestCodex from inside the game: in an Anvil-WebOverlay window when that library is
-/// usable, otherwise in the default browser. The server mod and web app know nothing about this.
+/// Opens QuestCodex from inside the game in the default browser. The server mod and web app know nothing about this.
 /// </summary>
+// The Anvil-WebOverlay window is commented out until that library supports SPT 5.0. To bring it back, uncomment the
+// WebOverlayGate lines here, WebOverlayGate.cs and the reference in the csproj.
 [BepInPlugin("com.viper.questcodex","QuestCodex Overlay", BuildInfo.Version)]
-[BepInDependency(WebOverlayGate.LibraryGuid, BepInDependency.DependencyFlags.SoftDependency)]
-public class OverlayPlugin : BaseUnityPlugin
+// [BepInDependency(WebOverlayGate.LibraryGuid, BepInDependency.DependencyFlags.SoftDependency)]
+public class OverlayPlugin : BasePlugin
 {
-    private ConfigEntry<KeyboardShortcut> _hotkey = null!;
+    internal static ConfigEntry<KeyboardShortcut> Hotkey = null!;
+    // internal static BepInEx.Logging.ManualLogSource Logger = null!;
 
-    private void Awake()
+    public override void Load()
     {
-        _hotkey = Config.Bind("General", "Open QuestCodex", new KeyboardShortcut(KeyCode.F4),
-            "Opens or closes QuestCodex. Uses a window over the game when Anvil-WebOverlay is installed, "
-            + "otherwise the default browser.");
+        Hotkey = Config.Bind("General", "Open QuestCodex", new KeyboardShortcut(KeyCode.F4),
+            "Opens QuestCodex in the default browser.");
+        // Logger = Log;
         // Close keys are fixed when the window is created, so a new hotkey needs a new window.
-        _hotkey.SettingChanged += (_, _) => WebOverlayGate.Shutdown();
+        // Hotkey.SettingChanged += (_, _) => WebOverlayGate.Shutdown();
+        AddComponent<HotkeyListener>();
+    }
+}
+
+/// <summary>Polls the hotkey every frame. IL2CPP plugins get no Update of their own.</summary>
+public class HotkeyListener : MonoBehaviour
+{
+    public HotkeyListener(IntPtr pointer) : base(pointer)
+    {
     }
 
     private void Update()
     {
         // Polled by hand: KeyboardShortcut.IsDown blocks while any other key is held, walking included.
-        KeyboardShortcut hotkey = _hotkey.Value;
+        KeyboardShortcut hotkey = OverlayPlugin.Hotkey.Value;
         if (hotkey.MainKey == KeyCode.None || !Input.GetKeyDown(hotkey.MainKey))
             return;
         foreach (KeyCode modifier in hotkey.Modifiers)
@@ -37,12 +51,12 @@ public class OverlayPlugin : BaseUnityPlugin
         }
 
         string url = RequestHandler.Host.TrimEnd('/') + "/questcodex/";
-        if (!WebOverlayGate.Toggle(url, hotkey, Logger.LogWarning))
-            Application.OpenURL(url);
+        // if (!WebOverlayGate.Toggle(url, hotkey, OverlayPlugin.Logger.LogWarning))
+        Application.OpenURL(url);
     }
 
-    private void OnDestroy()
-    {
-        WebOverlayGate.Shutdown();
-    }
+    // private void OnDestroy()
+    // {
+    //     WebOverlayGate.Shutdown();
+    // }
 }

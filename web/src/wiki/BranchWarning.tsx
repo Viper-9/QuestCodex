@@ -1,7 +1,7 @@
 import type { Catalog } from '../api/catalog'
 import { useT } from '../i18n/I18nContext'
 import type { BranchInfo, NameLookup } from './derive'
-import { shortId } from './format'
+import { missingQuestName } from './format'
 
 interface BranchWarningProps {
   branch: BranchInfo
@@ -51,7 +51,7 @@ function QuestLinks({ ids, catalog, lookup, onJump }: { ids: string[]; catalog: 
     <div className="qc-branch__links">
       {ids.map((id) => {
         const target = catalog.quests[id]
-        if (!target) return <span key={id} className="qc-warn">{t('fmt.unknownQuest', { id: shortId(id) })}</span>
+        if (!target) return <span key={id} className={lookup.isHidden?.(id) ? 'qc-muted' : 'qc-warn'}>{missingQuestName(id, lookup, t)}</span>
         return (
           <button key={id} type="button" className="qc-link" onClick={() => onJump(id)}>
             {target.name}

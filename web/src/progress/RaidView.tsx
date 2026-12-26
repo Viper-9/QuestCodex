@@ -2,16 +2,17 @@ import { useMemo, useState } from 'react'
 import type { Catalog, ObjectivePrep } from '../api/catalog'
 import type { Holding, ProfileProgress } from '../api/progress'
 import { cls } from '../cls'
-import type { T, UiKey } from '../i18n/index'
+import type { T } from '../i18n/index'
 import { useT } from '../i18n/I18nContext'
 import { navigate } from '../shell/router'
 import type { NameLookup } from '../wiki/derive'
 import { formatInt, formatObjective, lineText } from '../wiki/format'
 import { distinctNames, exitText, optionText, prepCount } from '../wiki/prep'
 import { QuestPrepDialog } from '../wiki/QuestPrepDialog'
+import { activeSteps } from '../wiki/steps'
 import { objectiveColor } from '../wiki/mapProjection'
-import { mapName as wikiMapName } from '../wiki/mapNames'
-import { dedupeRows, entryPlace, groupByQuest, orderRaidQuests, mapBrief, mapTabs, missing, placeFinds, raidEntries, raidFinds, raidMapPlan, type NeedRow, type PlacedRow, type RuleRow, type RaidEntry } from './derive'
+import { mapName } from '../wiki/mapNames'
+import { dedupeRows, entryPlace, groupByQuest, orderRaidQuests, mapBrief, mapTabs, missing, placeFinds, questProgress, raidEntries, raidFinds, raidMapPlan, type NeedRow, type PlacedRow, type RuleRow, type RaidEntry } from './derive'
 import { Counter, ItemName, QuestLink } from './parts'
 import { RaidMap } from './RaidMap'
 
@@ -22,19 +23,6 @@ interface RaidViewProps {
   lookup: NameLookup
   /** ?map= — 없거나 모르는 값이면 할 일이 있는 첫 맵 */
   map: string | null
-}
-
-/** 번역이 있는 지도 변형(09 스펙) — i18n 키는 map.name.<맵 키>-<변형 ID>, 위치정보 팝업 탭 이름(변형 폴더 키)과 같다 */
-const VARIANT_NAMES = new Set(['interchange-manimal'])
-
-/**
- * 탭 이름. 위치정보 팝업 탭과 같은 이름(wiki/mapNames — 번역이 없는 모드 맵은 키 그대로).
- * 맵 교체 모드가 로드된 서버(catalog.mapVariants)면 변형 이름("확장된 인터체인지").
- */
-function mapName(key: string, t: T, variants: Record<string, string> | undefined): string {
-  const variant = variants?.[key] && `${key}-${variants[key]}`
-  if (variant && VARIANT_NAMES.has(variant)) return t(`map.name.${variant}` as UiKey)
-  return wikiMapName(key, t)
 }
 
 /** 레이드 준비 — 맵 브리핑(B1~B6) + 위치 지도. 지도 번호는 퀘스트 단위라 "이 맵" 목록 줄에도 같은 번호를 붙인다. */
@@ -49,6 +37,11 @@ export function RaidView({ catalog, progress, inventory, lookup, map }: RaidView
   const plan = useMemo(() => raidMapPlan(brief.here, selected), [brief, selected])
   const [hot, setHot] = useState<number | null>(null)
   const [prepId, setPrepId] = useState<string | null>(null)
+  /** 스토리 챕터의 가이드 창은 진행 중인 단계만 */
+  const prepQuest = useMemo(
+    () => (prepId && catalog.quests[prepId] ? activeSteps(catalog.quests[prepId], questProgress(progress, prepId)) : null),
+    [prepId, catalog, progress],
+  )
 
   return (
     <div className="qc-raid">
@@ -61,7 +54,7 @@ export function RaidView({ catalog, progress, inventory, lookup, map }: RaidView
             aria-pressed={x.key === selected}
             onClick={() => { setHot(null); navigate('progress', 'raid', { map: x.key }) }}
           >
-            {mapName(x.key, t, catalog.mapVariants)} <span className="qc-map__n">{x.count}</span>
+            {mapName(x.key, t)} <span className="qc-map__n">{x.count}</span>
           </button>
         ))}
       </div>
@@ -70,20 +63,20 @@ export function RaidView({ catalog, progress, inventory, lookup, map }: RaidView
         {/* 이 맵 / 모든 맵을 카드로 나눈다 — 한 카드 안 소제목으로는 경계가 잘 안 보인다는 피드백 */}
         <div className="qc-raid__main">
           <section className="qc-card">
-            <h3 className="qc-card__h">{t('raid.todo', { map: mapName(selected, t, catalog.mapVariants) })}</h3>
+            <h3 className="qc-card__h">{t('raid.todo', { map: mapName(selected, t) })}</h3>
             {brief.here.length === 0 && <p className="qc-muted">{t('raid.nothing')}</p>}
-            <QuestGroups entries={brief.here} all={entries} map={selected} lookup={lookup} onOpenPrep={setPrepId} numbers={plan.numbers} hot={hot} onHot={setHot} />
+            <QuestGroups entries={brief.here} all={entries} progress={progress} map={selected} lookup={lookup} onOpenPrep={setPrepId} numbers={plan.numbers} hot={hot} onHot={setHot} />
           </section>
           {brief.anywhere.length > 0 && (
             <section className="qc-card">
               <h3 className="qc-card__h">{t('raid.anywhere')}</h3>
-              <QuestGroups entries={brief.anywhere} all={entries} map={selected} lookup={lookup} onOpenPrep={setPrepId} />
+              <QuestGroups entries={brief.anywhere} all={entries} progress={progress} map={selected} lookup={lookup} onOpenPrep={setPrepId} />
             </section>
           )}
           {/* 오른쪽 칸이 길어 왼쪽 아래가 비므로 거기에 두고, 스크롤해도 따라오게 sticky(progress.css) */}
           <RaidMap
-            map={selected} mapLabel={mapName(selected, t, catalog.mapVariants)} plan={plan} lockedDoors={catalog.lockedDoors} mapExits={catalog.exits} mapBosses={catalog.bosses}
-            mapVariants={catalog.mapVariants} hot={hot} onHot={setHot}
+            map={selected} mapLabel={mapName(selected, t)} plan={plan} lockedDoors={catalog.lockedDoors} mapExits={catalog.exits} mapBosses={catalog.bosses}
+            hot={hot} onHot={setHot}
           />
         </div>
 
@@ -103,7 +96,7 @@ export function RaidView({ catalog, progress, inventory, lookup, map }: RaidView
 
           <section className="qc-card">
             <h3 className="qc-card__h">{t('raid.find')}</h3>
-            <FindGroups finds={finds} catalog={catalog} mapLabel={t('raid.findMap', { map: mapName(selected, t, catalog.mapVariants) })} />
+            <FindGroups finds={finds} catalog={catalog} mapLabel={t('raid.findMap', { map: mapName(selected, t) })} />
           </section>
 
           <section className="qc-card">
@@ -122,7 +115,7 @@ export function RaidView({ catalog, progress, inventory, lookup, map }: RaidView
         </div>
       </div>
       <QuestPrepDialog
-        quest={prepId ? catalog.quests[prepId] ?? null : null}
+        quest={prepQuest}
         traderName={prepId ? lookup.traderName(catalog.quests[prepId]?.traderId ?? '') : ''}
         onClose={() => setPrepId(null)}
       />
@@ -139,6 +132,7 @@ interface QuestGroupsProps {
   entries: RaidEntry[]
   /** 모든 맵의 레이드 목표 — 펼치면 그 퀘스트의 목표를 전부 보여 주고, 지금 탭 기준으로 강조·흐림 */
   all: RaidEntry[]
+  progress: ProfileProgress
   map: string
   lookup: NameLookup
   /** 펼친 줄의 "가이드" 버튼 — 현황 펼친 행과 같은 준비물 창(처치 대상·무기·장비 조건) */
@@ -149,7 +143,7 @@ interface QuestGroupsProps {
   onHot?(n: number | null): void
 }
 
-function QuestGroups({ entries, all, map, lookup, onOpenPrep, numbers, hot, onHot }: QuestGroupsProps) {
+function QuestGroups({ entries, all, progress, map, lookup, onOpenPrep, numbers, hot, onHot }: QuestGroupsProps) {
   const t = useT()
   const [open, setOpen] = useState<ReadonlySet<string>>(() => new Set())
   const toggle = (id: string) => setOpen((prev) => {
@@ -163,6 +157,7 @@ function QuestGroups({ entries, all, map, lookup, onOpenPrep, numbers, hot, onHo
         const isOpen = open.has(quest.id)
         const single = list.length === 1 ? list[0] : null
         const n = numbers?.get(quest.id)
+        const prepN = prepCount(activeSteps(quest, questProgress(progress, quest.id)))
         return (
           <li
             key={quest.id}
@@ -198,8 +193,8 @@ function QuestGroups({ entries, all, map, lookup, onOpenPrep, numbers, hot, onHo
                   <button
                     type="button"
                     className="qc-btn"
-                    disabled={prepCount(quest) === 0}
-                    title={prepCount(quest) === 0 ? t('prep.none') : undefined}
+                    disabled={prepN === 0}
+                    title={prepN === 0 ? t('prep.none') : undefined}
                     onClick={() => onOpenPrep(quest.id)}
                   >
                     {t('prep.button')}

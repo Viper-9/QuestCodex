@@ -8,6 +8,7 @@ export interface ListLine extends FormattedLine {
   aside?: ReactNode
   /** done: 끝난 목표(취소선), unmet: 아직 못 채운 시작 조건 */
   state?: 'done' | 'unmet'
+  sub?: { label: string; lines: ListLine[] }
 }
 
 interface LineListProps {
@@ -37,6 +38,12 @@ export function LineList({ lines, empty, onJump }: LineListProps) {
                 ? <button key={j} type="button" className="qc-link" onClick={() => onJump(id)}>{p.text}</button>
                 : <span key={j}>{p.text}</span>
             })}
+            {line.sub && (
+              <details className="qc-extra">
+                <summary>{line.sub.label}</summary>
+                <LineList lines={line.sub.lines} empty="" onJump={onJump} />
+              </details>
+            )}
           </span>
           {line.aside && <span className="qc-lines__aside">{line.aside}</span>}
         </li>

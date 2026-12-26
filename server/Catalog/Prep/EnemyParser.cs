@@ -29,13 +29,4 @@ public static class EnemyParser
 
         return rules.Count == 0 ? Array.Empty<EnemyRule>() : rules;
     }
-
-    /// <summary>택1 묶음을 합칠 때 선택지들의 목록을 순서대로 합치고 같은 것은 한 번만 남긴다.</summary>
-    public static IReadOnlyList<EnemyRule> Merge(IEnumerable<IReadOnlyList<EnemyRule>> lists)
-    {
-        var merged = lists.SelectMany(l => l)
-            .DistinctBy(e => (e.Kind, e.Target, string.Join('\u0001', e.Roles)))
-            .ToList();
-        return merged.Count == 0 ? Array.Empty<EnemyRule>() : merged;
-    }
 }

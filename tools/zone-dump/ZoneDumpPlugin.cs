@@ -2,12 +2,15 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Text.Json;
 using BepInEx;
 using BepInEx.Configuration;
+using BepInEx.Logging;
+using BepInEx.Unity.IL2CPP;
+using BepInEx.Unity.IL2CPP.Configuration;
 using Comfort.Common;
 using EFT;
 using EFT.Interactive;
-using Newtonsoft.Json;
 using UnityEngine;
 
 namespace QuestCodex.ZoneDump;
@@ -20,12 +23,34 @@ namespace QuestCodex.ZoneDump;
 // tarkov.dev positions are missing or wrong (10 spec §7).
 // 0.0.6: Icebreaker doors without a key (keypads, the explosive chain door) and named scene objects (11 spec §2).
 // 0.0.7: quest switches — the Icebreaker breaker panels its client mod ties to VisitPlace targets (fix_element_*).
-[BepInPlugin("com.viper.questcodex.zonedump", "QuestCodex Zone Dump", "0.0.7")]
-public class ZoneDumpPlugin : BaseUnityPlugin
+// 0.0.8: SPT 5.0 (IL2CPP, BepInEx 6). Same output format.
+[BepInPlugin("com.viper.questcodex.zonedump", "QuestCodex Zone Dump", "0.0.8")]
+public class ZoneDumpPlugin : BasePlugin
 {
-    private ConfigEntry<KeyboardShortcut> _dumpKey = null!;
-    private ConfigEntry<bool> _autoDump = null!;
-    private ConfigEntry<float> _autoDumpDelay = null!;
+    internal static ManualLogSource Logger = null!;
+    internal static ConfigEntry<KeyboardShortcut> DumpKey = null!;
+    internal static ConfigEntry<bool> AutoDump = null!;
+    internal static ConfigEntry<float> AutoDumpDelay = null!;
+    internal static readonly string DumpDir = Path.Combine(Path.GetDirectoryName(typeof(ZoneDumpPlugin).Assembly.Location)!, "dumps");
+
+    public override void Load()
+    {
+        Logger = Log;
+        // F10: unused by every other plugin config on the dev machine (F9 is FieldKit's "Toggle Chams").
+        DumpKey = Config.Bind("Dump", "Manual dump key", new KeyboardShortcut(KeyCode.F10),
+            "Dump the current raid scene (modifier keys are ignored)");
+        AutoDump = Config.Bind("Dump", "Auto dump", true, "Dump once per raid after the delay below");
+        AutoDumpDelay = Config.Bind("Dump", "Auto dump delay (seconds)", 15f, "Time after entering a raid before the auto dump, so the scene can settle");
+        AddComponent<ZoneDumper>();
+        Logger.LogInfo($"Zone dump loaded (press {DumpKey.Value} in a raid, auto dump {(AutoDump.Value ? $"after {AutoDumpDelay.Value} s" : "off")}), output: {DumpDir}");
+    }
+}
+
+/// <summary>Watches for the dump key and the auto dump. IL2CPP plugins get no Update of their own.</summary>
+public class ZoneDumper : MonoBehaviour
+{
+    private static readonly JsonSerializerOptions JsonOptions = new() { IncludeFields = true, WriteIndented = true };
+
     private string? _autoDumpedLocation;
     private float _raidSeenAt = -1f;
 
@@ -52,16 +77,8 @@ public class ZoneDumpPlugin : BaseUnityPlugin
         "switch_Icebreaker_Design_Stuff_00002", "switch_Icebreaker_Design_Stuff_00003", "switch_Icebreaker_Design_Stuff_00004",
     };
 
-    private string DumpDir =>Path.Combine(Path.GetDirectoryName(Info.Location)!, "dumps");
-
-    private void Awake()
+    public ZoneDumper(IntPtr pointer) : base(pointer)
     {
-        // F10: unused by every other plugin config on the dev machine (F9 is FieldKit's "Toggle Chams").
-        _dumpKey = Config.Bind("Dump", "Manual dump key", new KeyboardShortcut(KeyCode.F10),
-            "Dump the current raid scene (modifier keys are ignored)");
-        _autoDump = Config.Bind("Dump", "Auto dump", true, "Dump once per raid after the delay below");
-        _autoDumpDelay = Config.Bind("Dump", "Auto dump delay (seconds)", 15f, "Time after entering a raid before the auto dump, so the scene can settle");
-        Logger.LogInfo($"Zone dump loaded (press {_dumpKey.Value} in a raid, auto dump {(_autoDump.Value ? $"after {_autoDumpDelay.Value} s" : "off")}), output: {DumpDir}");
     }
 
     private void Update()
@@ -70,10 +87,10 @@ public class ZoneDumpPlugin : BaseUnityPlugin
 
         // Read the main key directly: KeyboardShortcut.IsDown() fails while any other modifier (Shift to sprint, Ctrl…)
         // is held, which is easy to do mid-raid and gives no feedback at all.
-        if (Input.GetKeyDown(_dumpKey.Value.MainKey))
+        if (Input.GetKeyDown(ZoneDumpPlugin.DumpKey.Value.MainKey))
         {
-            Logger.LogInfo($"Dump key {_dumpKey.Value.MainKey} pressed");
-            if (string.IsNullOrEmpty(location)) Logger.LogWarning("Not in a raid, nothing to dump");
+            ZoneDumpPlugin.Logger.LogInfo($"Dump key {ZoneDumpPlugin.DumpKey.Value.MainKey} pressed");
+            if (string.IsNullOrEmpty(location)) ZoneDumpPlugin.Logger.LogWarning("Not in a raid, nothing to dump");
             else Dump(location!);
             return;
         }
@@ -87,12 +104,12 @@ public class ZoneDumpPlugin : BaseUnityPlugin
         }
 
         // Auto dump once per raid, after the scene has had time to settle.
-        if (!_autoDump.Value || _autoDumpedLocation == location) return;
+        if (!ZoneDumpPlugin.AutoDump.Value || _autoDumpedLocation == location) return;
         if (_raidSeenAt < 0f) _raidSeenAt = Time.time;
-        if (Time.time - _raidSeenAt < _autoDumpDelay.Value) return;
+        if (Time.time - _raidSeenAt < ZoneDumpPlugin.AutoDumpDelay.Value) return;
 
         _autoDumpedLocation = location;
-        Logger.LogInfo($"Auto dump {_autoDumpDelay.Value} s after entering {location}");
+        ZoneDumpPlugin.Logger.LogInfo($"Auto dump {ZoneDumpPlugin.AutoDumpDelay.Value} s after entering {location}");
         Dump(location!);
     }
 
@@ -188,15 +205,15 @@ public class ZoneDumpPlugin : BaseUnityPlugin
                 Switches = switches,
             };
 
-            Directory.CreateDirectory(DumpDir);
+            Directory.CreateDirectory(ZoneDumpPlugin.DumpDir);
             // The game reports some ids capitalized (Sandbox, RezervBase); the server's locations folder is lowercase.
-            var path = Path.Combine(DumpDir, $"{location.ToLowerInvariant()}.json");
-            File.WriteAllText(path, JsonConvert.SerializeObject(dump, Formatting.Indented));
-            Logger.LogInfo($"Dumped {location}: {zones.Count} zones, {doors.Count} locked doors, {exits.Count} exits, {transits.Count} transits, {named.Count} named, {switches.Count} switches -> {path}");
+            var path = Path.Combine(ZoneDumpPlugin.DumpDir, $"{location.ToLowerInvariant()}.json");
+            File.WriteAllText(path, JsonSerializer.Serialize(dump, JsonOptions));
+            ZoneDumpPlugin.Logger.LogInfo($"Dumped {location}: {zones.Count} zones, {doors.Count} locked doors, {exits.Count} exits, {transits.Count} transits, {named.Count} named, {switches.Count} switches -> {path}");
         }
         catch (Exception e)
         {
-            Logger.LogError($"Dump failed for {location}: {e}");
+            ZoneDumpPlugin.Logger.LogError($"Dump failed for {location}: {e}");
         }
     }
 

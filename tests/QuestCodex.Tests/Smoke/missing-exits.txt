@@ -1,0 +1,2 @@
+# 5.0.0 탈출구·환승 중 Data/quest-zones.json 에 좌표가 없는 것(map/key). 5.0 전 맵 덤프(2026-12-25)에도 없다.
+interchange/interchange_secret_extraction_quest

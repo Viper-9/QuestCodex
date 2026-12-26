@@ -8,7 +8,7 @@ import { areaName, blockText, sourceLabel, stepNote } from './unlockText'
 const ko = getT('kr')
 const en = getT('en')
 const lookup: NameLookup = { traderName: (id) => (id === 'pk' ? 'Peacekeeper' : id), questName: () => undefined }
-const catalog = { quests: { q1: { name: 'Mentor' } } } as unknown as Catalog
+const catalog = { quests: { q1: { name: 'Mentor', objectives: [] } } } as unknown as Catalog
 const src = (p: Partial<UnlockSource>): UnlockSource =>
   ({ questId: 'q1', kind: 'sale', phase: 'success', traderId: 'pk', loyaltyLevel: 4, areaType: null, ...p })
 const step = (p: Partial<PathStep>): PathStep => ({ questId: 'q1', mode: 'complete', depth: 0, status: 'Locked', failsOnComplete: [], ...p })
@@ -26,7 +26,13 @@ describe('unlockText', () => {
 
   it('막힌 사유 — 카탈로그에 없는 퀘스트는 "알 수 없는 퀘스트"', () => {
     expect(blockText({ kind: 'failed', questId: 'q1' }, catalog, en)).toBe('A quest on the path has failed: Mentor')
+    expect(blockText({ kind: 'unknownLock', questId: 'h' }, { ...catalog, hiddenQuests: ['h'] }, ko)).toBe('열 수 없는 퀘스트(이벤트 등)를 거침: 게임에 표시되지 않는 퀘스트')
     expect(blockText({ kind: 'unknownLock', questId: 'zzz' }, catalog, ko)).toBe('열 수 없는 퀘스트(이벤트 등)를 거침: 알 수 없는 퀘스트')
+  })
+
+  it('스토리 챕터의 단계는 챕터 이름과 번호로', () => {
+    const story = { quests: { tour: { id: 'tour', name: '여정', objectives: [{ step: { questId: 's4', number: 4, locationKey: null } }] } } } as unknown as Catalog
+    expect(blockText({ kind: 'failed', questId: 's4' }, story, ko)).toContain('여정 4단계')
   })
 
   it('단계 오른쪽 문구 — 지금 할 것 > 실패 > 수락만 > 목표 > 상태', () => {

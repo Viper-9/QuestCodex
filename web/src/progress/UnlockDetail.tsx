@@ -96,7 +96,7 @@ function PlanCard({ plan, catalog, progress, lookup, modColors, onShowPath }: Ca
   const stepLine = (s: PathStep, label?: string, extra?: number) => (
     <>
       <span className="qc-usteps__name">
-        {label ?? (catalog.quests[s.questId] ? <QuestLink quest={catalog.quests[s.questId]} /> : t('unlock.unknownQuest'))}
+        {label ?? (catalog.quests[s.questId] ? <QuestLink quest={catalog.quests[s.questId]} /> : questNameOf(catalog, s.questId, t))}
         {extra !== undefined && <span className="qc-usteps__cnt">{t('unlock.count', { n: extra })}</span>}
         {s.failsOnComplete.length > 0 && (
           <span className="qc-warn"> {t('unlock.step.fails', { quests: s.failsOnComplete.map((id) => questNameOf(catalog, id, t)).join(', ') })}</span>
@@ -135,6 +135,9 @@ function PlanCard({ plan, catalog, progress, lookup, modColors, onShowPath }: Ca
             {plan.source.kind === 'sale' && <span>{t('unlock.sum.sale', { trader: lookup.traderName(plan.source.traderId ?? ''), n: plan.source.loyaltyLevel ?? 1 })}</span>}
             {plan.traderReqs.map((r) => (
               <span key={r.traderId + r.kind}>{t(r.kind === 'loyalty' ? 'unlock.sum.loyalty' : 'unlock.sum.standing', { trader: lookup.traderName(r.traderId), n: r.value })}</span>
+            ))}
+            {plan.groupReqs.map((r) => (
+              <span key={r.traderId + r.tier} className="qc-warn">{t('unlock.sum.group', { trader: lookup.traderName(r.traderId), tier: r.tier, n: r.missing })}</span>
             ))}
           </>
         )}

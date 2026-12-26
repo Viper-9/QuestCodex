@@ -11,7 +11,7 @@ namespace QuestCodex.Catalog.Requirements;
 /// </summary>
 public static class RequirementParser
 {
-    private const string DefaultCompare = ">=";
+    internal const string DefaultCompare = ">=";
 
     public static Requirement Parse(
         QuestCondition c,
@@ -46,6 +46,9 @@ public static class RequirementParser
                 }
                 case "Level":
                     return new LevelRequirement(c.Value ?? 0, c.CompareMethod ?? DefaultCompare);
+                case "PrestigeLevel":
+                    // 비교 기호가 없으면 SPT(PrestigeLevelRequirementsMet)는 같은지를 본다
+                    return new PrestigeRequirement(c.Value ?? 0, c.CompareMethod ?? "==");
                 case "TraderLoyalty":
                 case "TraderStanding":
                 {

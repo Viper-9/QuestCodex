@@ -21,6 +21,11 @@ export type LockReason =
   | { kind: 'traderLoyalty'; traderId: string; need: number; compare: string; current: number }
   | { kind: 'traderStanding'; traderId: string; need: number; compare: string; current: number }
   | { kind: 'faction'; need: string }
+  | { kind: 'questGroup'; traderId: string; tier: number; need: number; compare: string; current: number }
+  | { kind: 'traderTalk'; traderId: string }
+  /** 퀘스트를 주는 상인이 아직 해금되지 않음 */
+  | { kind: 'traderLocked'; traderId: string }
+  | { kind: 'prestige'; need: number; compare: string; current: number }
   | { kind: 'other'; conditionType: string; text: string; targetName: string | null }
 
 /** 목표 카운터 — 제출한 수·처치 수 등. 퀘스트의 모든 목표에 대해 온다. */
@@ -37,6 +42,8 @@ export interface QuestProgress {
   /** Locked 일 때만 채워진다 */
   lockReasons: LockReason[]
   objectives: Record<string, ObjectiveProgress>
+  /** 스토리 챕터의 단계(하위 퀘스트) ID → 상태. 챕터가 아니면 null, 필드가 생기기 전 서버는 undefined */
+  steps?: Record<string, QuestStatus> | null
 }
 
 export interface TraderStats {

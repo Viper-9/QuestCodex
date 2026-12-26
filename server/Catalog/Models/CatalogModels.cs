@@ -1,9 +1,9 @@
+using System.Text.Json.Serialization;
+
 namespace QuestCodex.Catalog.Models;
 
 public static class WarningCodes
 {
-    /// <summary>택1 그룹의 조건이 퀘스트에 없거나, 2개 미만이거나, 다른 그룹과 겹친다. 그 그룹은 합치지 않는다.</summary>
-    public const string AlternativeGroupInvalid = "alternativeGroupInvalid";
     public const string DanglingPrereq = "danglingPrereq";
     public const string MissingLocale = "missingLocale";
     public const string UnknownTrader = "unknownTrader";
@@ -25,7 +25,12 @@ public static class WarningCodes
 
 public sealed record CatalogWarning(string? QuestId, string Code, string Detail);
 
-public sealed record CatalogTrader(string Id, string Name, string? AvatarUrl, bool IsVanilla);
+public sealed record CatalogTrader(string Id, string Name, string? AvatarUrl, bool IsVanilla)
+{
+    /// <summary>레이드 안에서 만나는 상인(BTR 조종수·등대지기 등). 해금해 주는 보상이 없어 프로필의 unlocked 로 잠김을 판단하지 않는다.</summary>
+    [JsonIgnore]
+    public bool MetInRaid { get; init; }
+}
 
 public sealed record Objective(
     string ConditionId, string ConditionType, string Text, double? TargetCount, string? TargetName, ObjectivePrep? Prep = null)
@@ -43,15 +48,22 @@ public sealed record Objective(
     public IReadOnlyList<string> VisibleAfter { get; init; } = Array.Empty<string>();
 
     /// <summary>
-    /// 택1 그룹을 합친 목표면 그룹의 조건 ID 전부(자기 포함). 아니면 빈 목록. 이 중 하나만 끝나면 이 목표가 끝난 것이다.
-    /// 빈 값은 Locations 와 같은 이유로 Array.Empty.
-    /// </summary>
-    public IReadOnlyList<string> AnyOf { get; init; } = Array.Empty<string>();
-
-    /// <summary>
     /// 처치·명중 목표가 인정하는 적(Kills/Shots 하위 조건마다 하나). 그 밖의 목표는 빈 목록. 빈 값은 Locations 와 같은 이유로 Array.Empty.
     /// </summary>
     public IReadOnlyList<EnemyRule> Enemies { get; init; } = Array.Empty<EnemyRule>();
+
+    /// <summary>스토리 챕터의 목표면 속한 단계. 일반 퀘스트는 null.</summary>
+    public ObjectiveStep? Step { get; init; }
+}
+
+/// <summary>
+/// 스토리 챕터의 단계(하위 퀘스트). Number 는 챕터 안 순서(1부터, 내보내는 단계만 센다), LocationKey 는 하위 퀘스트에 묶인 맵(없으면 null).
+/// 진행 상태는 프로필에 하위 퀘스트마다 따로 있다(QuestProgress.Steps).
+/// </summary>
+public sealed record ObjectiveStep(string QuestId, int Number, string? LocationKey)
+{
+    /// <summary>이 단계부터 한 엔딩으로 가는 루트가 시작되면 그 엔딩(endings.json 의 systemName), 아니면 null.</summary>
+    public string? Ending { get; init; }
 }
 
 /// <summary>
@@ -207,14 +219,23 @@ public sealed record Catalog(
     SortedDictionary<string, string> ItemCategoryOf,
     /// <summary>map 키 → 잠긴 문. 퀘스트와 무관하게 맵마다 한 번만 싣는다(위치정보 팝업의 잠긴 문 토글).</summary>
     SortedDictionary<string, List<LockedDoor>> LockedDoors,
-    /// <summary>map 키 → 활성 지도 변형 ID(맵 교체 모드가 로드됐을 때만, 예: interchange → manimal). 웹이 maps/index.json 의 변형 폴더를 고른다.</summary>
-    SortedDictionary<string, string> MapVariants,
     /// <summary>map 키 → 탈출구·환승. 잠긴 문처럼 맵마다 한 번만 싣는다(지도의 탈출구 토글).</summary>
     SortedDictionary<string, List<MapExit>> Exits,
     /// <summary>아이템 tpl → 주로 나오는 곳(컨테이너·봇). Collector 제출 아이템만(12 kappa-loot-sources 스펙).</summary>
     SortedDictionary<string, LootSource> LootSources,
     /// <summary>map 키 → 바닐라 보스 출현 구역·확률(지도의 보스 토글, 18 스펙).</summary>
-    SortedDictionary<string, MapBossSpawns> Bosses);
+    SortedDictionary<string, MapBossSpawns> Bosses)
+{
+    /// <summary>카탈로그에서 뺀 이름 없는 바닐라 내부 퀘스트. 진행 상태가 프로필의 이런 퀘스트를 고아로 경고하지 않게 한다.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public IReadOnlySet<string> HiddenQuestIds { get; init; } = new HashSet<string>();
+
+    /// <summary>
+    /// 보이는 퀘스트의 조건이 가리키는 숨긴 퀘스트. 화면이 서버에 없는 퀘스트와 구분하는 데 쓴다.
+    /// 목표가 보이는 챕터 단계는 Objective.Step 으로 알 수 있어 넣지 않는다.
+    /// </summary>
+    public IReadOnlyList<string> HiddenQuests { get; init; } = [];
+}
 
 /// <summary>Containers = 하나 열었을 때 들어 있을 확률 높은 순, Bots = 봇 묶음 키(scav·pmc·boss·raider·cultist·other).</summary>
 public sealed record LootSource(IReadOnlyList<LootContainer> Containers, IReadOnlyList<string> Bots);

@@ -1,6 +1,7 @@
 import type { LockedDoor, Objective, Requirement, Reward } from '../api/catalog'
 import type { T, UiKey } from '../i18n/index'
 import type { NameLookup } from './derive'
+import type { StepRef } from './steps'
 
 // UI 에 의존하지 않는 표시 문자열 계산 (스펙 §4.1, §4.2). JSX 를 만들지 않고
 // "조각(parts)" 을 돌려줘서 LineList 가 questId 가 있는 조각만 링크로 그린다.
@@ -17,6 +18,8 @@ export interface TextPart {
 export interface FormattedLine {
   parts: TextPart[]
   tone: Tone
+  /** 줄 아래 접어 두는 목록(추가 보상과 같은 모양) */
+  sub?: { label: string; lines: FormattedLine[] }
 }
 
 const plain = (text: string, tone: Tone = 'normal'): FormattedLine => ({ parts: [{ text }], tone })
@@ -61,23 +64,59 @@ function statusLabel(needStatuses: string[], t: T): string {
   return [...known, ...unknown].join(t('fmt.questStatusOr'))
 }
 
+const ENDINGS = new Set(['EscapedFromTarkovForHumanity', 'EscapedFromTarkovToFallInTheDarkness', 'YouDidntEscapeFromYourself', 'EscapedFromTarkovAndSurvived'])
+
+/** "엔딩 루트: 인류를 위하여". 게임 로케일의 엔딩 이름이 비어 있어 i18n 에 둔다 */
+export function endingLabel(ending: string, t: T): string {
+  return t('tag.endingRoute', { name: ENDINGS.has(ending) ? t(`ending.${ending}` as UiKey) : ending })
+}
+
+/** "여정 4단계" */
+export function stepName(s: StepRef, t: T): string {
+  return t('fmt.chapterStep', { chapter: s.chapterName, n: s.number })
+}
+
+/** 카탈로그에 없는 퀘스트 자리에 쓸 말 */
+export function missingQuestName(id: string, lookup: NameLookup, t: T): string {
+  return lookup.isHidden?.(id) ? t('fmt.hiddenQuest') : t('fmt.unknownQuest', { id: shortId(id) })
+}
+
 export function formatRequirement(r: Requirement, lookup: NameLookup, t: T): FormattedLine {
   switch (r.kind) {
     case 'level':
       return plain(t('fmt.level', { compare: r.compare, value: r.value }))
+    case 'prestige':
+      return plain(t('fmt.prestige', { value: r.compare === '==' ? r.value : `${r.compare} ${r.value}` }))
     case 'quest': {
-      if (!r.resolved) return plain(t('fmt.unknownQuest', { id: shortId(r.questId) }), 'warn')
+      const step = lookup.step?.(r.questId)
+      if (!step && !r.resolved) return plain(missingQuestName(r.questId, lookup, t), lookup.isHidden?.(r.questId) ? 'muted' : 'warn')
       const parts: TextPart[] = [
-        { text: lookup.questName(r.questId) ?? r.questId, questId: r.questId },
+        step ? { text: stepName(step, t), questId: step.chapterId } : { text: lookup.questName(r.questId) ?? r.questId, questId: r.questId },
         { text: ` ${statusLabel(r.needStatuses, t)}` },
       ]
-      if (r.availableAfterSec > 0) parts.push({ text: t('fmt.questWait', { duration: formatDuration(r.availableAfterSec) }) })
+      if (r.availableAfterSec >= 60) parts.push({ text: t('fmt.questWait', { duration: formatDuration(r.availableAfterSec) }) })
       return { parts, tone: 'normal' }
     }
     case 'traderLoyalty':
       return plain(t('fmt.loyalty', { trader: lookup.traderName(r.traderId), compare: r.compare, value: r.value }))
     case 'traderStanding':
       return plain(t('fmt.standing', { trader: lookup.traderName(r.traderId), compare: r.compare, value: r.value }))
+    case 'questGroup': {
+      const name = (id: string) => lookup.questName(id) ?? id
+      const lines = r.quests
+        .map((slot) => [...slot].sort((a, b) => name(a).localeCompare(name(b))))
+        .sort((a, b) => name(a[0]).localeCompare(name(b[0])))
+        .map((slot): FormattedLine => ({
+          parts: slot.flatMap((id, i) => [...(i > 0 ? [{ text: t('fmt.questStatusOr') }] : []), { text: name(id), questId: id }]),
+          tone: 'normal',
+        }))
+      return {
+        ...plain(t('fmt.questGroup', { trader: lookup.traderName(r.traderId), tier: r.tier, n: r.value })),
+        sub: lines.length > 0 ? { label: t('fmt.questGroupList', { n: lines.length }), lines } : undefined,
+      }
+    }
+    case 'traderTalk':
+      return plain(t('fmt.traderTalk', { trader: lookup.traderName(r.traderId) }))
     case 'other':
       return r.text !== '' ? plain(r.text) : plain(otherConditionText(r.conditionType, r.targetName, t), 'muted')
   }
@@ -93,6 +132,7 @@ const OTHER_CONDITION_KEYS: Partial<Record<string, UiKey>> = {
  * 서버가 대상 아이템 이름만 주고 문장 조립은 여기서 한다. 잠김 사유 요약(progress/format)도 이걸 쓴다.
  */
 export function otherConditionText(conditionType: string, targetName: string | null, t: T): string {
+  if (conditionType === 'GlobalVariableValue') return t('fmt.unknownStart')   // 무엇이 켜는지 모르는 변수
   if (targetName === null) return conditionType
   const key = OTHER_CONDITION_KEYS[conditionType]
   return key ? t(key, { name: targetName }) : t('fmt.objectiveFallback', { type: conditionType, name: targetName })
@@ -115,10 +155,20 @@ export function formatReward(r: Reward, lookup: NameLookup, t: T): FormattedLine
     case 'skill':
       return plain(t('fmt.skill', { skill: r.skill, value: r.value }))
     case 'achievement':
-      return plain(t('fmt.achievement', { id: r.achievementId }))
+      return plain(t('fmt.achievement', { name: r.name ?? r.achievementId }))
     case 'other':
-      return plain(r.rewardType, 'muted')
+      return otherReward(r.rewardType, r.name ?? null, t)
   }
+}
+
+const NAMED_REWARDS: Partial<Record<string, UiKey>> = { CustomizationDirect: 'fmt.customization', TraderDialogueUnlock: 'fmt.dialogueUnlock' }
+const PLAIN_REWARDS: Partial<Record<string, UiKey>> = { Pockets: 'fmt.pockets', WebPromoCode: 'fmt.promoCode' }
+
+function otherReward(type: string, name: string | null, t: T): FormattedLine {
+  const named = NAMED_REWARDS[type]
+  if (named && name !== null) return plain(t(named, { name }))
+  const key = PLAIN_REWARDS[type]
+  return key ? plain(t(key)) : plain(type, 'muted')
 }
 
 export function formatObjective(o: Objective, t: T): FormattedLine {
@@ -131,7 +181,6 @@ export function formatObjective(o: Objective, t: T): FormattedLine {
       : t('fmt.objectiveFallback', { type: o.conditionType, name: o.targetName })
   }
   if (o.targetCount !== null) text += t('fmt.objectiveCount', { n: formatInt(o.targetCount) })
-  if (o.anyOf?.length) text += t('fmt.objectiveAnyOf', { n: formatInt(o.anyOf.length) })
   return plain(text)
 }
 

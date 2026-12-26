@@ -1,5 +1,6 @@
 using QuestCodex.Catalog.Models;
 using QuestCodex.Progress.Models;
+using SPTarkov.Server.Core.Extensions;
 using SPTarkov.Server.Core.Models.Common;
 using SPTarkov.Server.Core.Models.Eft.Common;
 using SPTarkov.Server.Core.Models.Enums;
@@ -23,13 +24,9 @@ public static class ProgressBuilder
         foreach (var entry in pmc.Quests ?? [])
         {
             var qid = entry.QId.ToString();
-            if (!catalog.Quests.ContainsKey(qid))
-            {
-                warnings.Add(new CatalogWarning(qid, WarningCodes.OrphanQuest, "profile has a quest that is not in the catalog"));
-                continue;
-            }
-
-            statusById[qid] = entry;
+            // 숨긴 퀘스트도 보이는 퀘스트의 선행 조건으로 쓰이므로 상태는 기억한다.
+            if (catalog.Quests.ContainsKey(qid) || catalog.HiddenQuestIds.Contains(qid)) statusById[qid] = entry;
+            else warnings.Add(new CatalogWarning(qid, WarningCodes.OrphanQuest, "profile has a quest that is not in the catalog"));
         }
 
         var counters = new Dictionary<string, double>(StringComparer.Ordinal);
@@ -50,19 +47,31 @@ public static class ProgressBuilder
             var status = StatusOf(cq.Id, statusById);
             statusById.TryGetValue(cq.Id, out var entry);
 
-            var lockReasons = status == Locked ? LockReasons(cq, statusById, pmc, level ?? 0, side) : [];
+            // 게임은 상인이 잠겨 있어도 조건을 채운 퀘스트를 AvailableForStart 로 저장한다. 받으러 갈 수 없으니 잠김이다.
+            var traderLocked = IsTraderLocked(catalog, pmc, cq.TraderId);
+            if (traderLocked && status == nameof(QuestStatusEnum.AvailableForStart)) status = Locked;
+
+            var lockReasons = status == Locked ? LockReasons(cq, statusById, pmc, level ?? 0, side, traderLocked) : [];
             var finished = status is nameof(QuestStatusEnum.Success) or nameof(QuestStatusEnum.Fail);
-            // 카운터가 없는 목표(설치·방문 등)는 완료가 퀘스트 항목의 completedConditions 에만 기록된다
-            var completed = entry?.CompletedConditions?.Select(id => id.ToString()).ToHashSet(StringComparer.Ordinal);
             var objectives = new SortedDictionary<string, ObjectiveProgress>(StringComparer.Ordinal);
+            SortedDictionary<string, string>? steps = null;
             foreach (var o in cq.Objectives)
             {
-                // 택1 묶음을 합친 목표는 어느 선택지의 기록이든 이 목표의 기록이다
-                IReadOnlyList<string> ids = o.AnyOf.Count > 0 ? o.AnyOf : [o.ConditionId];
-                var current = ids.Max(id => counters.GetValueOrDefault(id, 0));
-                var marked = completed is not null && ids.Any(completed.Contains);
+                // 스토리 챕터의 목표는 그 목표가 속한 단계(하위 퀘스트)의 항목으로 판정한다. 실패한 단계는 고르지 않은 갈래라 완료가 아니다.
+                var source = entry;
+                var closed = finished;
+                if (o.Step is { } step)
+                {
+                    source = statusById.GetValueOrDefault(step.QuestId);
+                    closed = source?.Status == QuestStatusEnum.Success;
+                    (steps ??= new(StringComparer.Ordinal))[step.QuestId] = StatusOf(step.QuestId, statusById);
+                }
+
+                var current = counters.GetValueOrDefault(o.ConditionId, 0);
+                // 카운터가 없는 목표(설치·방문 등)는 완료가 퀘스트 항목의 completedConditions 에만 기록된다
+                var marked = source?.CompletedConditions?.Contains(o.ConditionId) == true;
                 if (marked && o.TargetCount is { } goal) current = Math.Max(current, goal);
-                var done = finished || marked || (o.TargetCount is { } target && current >= target);
+                var done = closed || marked || (o.TargetCount is { } target && current >= target);
                 objectives[o.ConditionId] = new ObjectiveProgress(current, o.TargetCount, done);
             }
 
@@ -71,7 +80,7 @@ public static class ProgressBuilder
                 entry is { StartTime: > 0 } ? DateTimeOffset.FromUnixTimeSeconds((long)entry.StartTime) : null,
                 FinishTimeOf(entry),
                 lockReasons,
-                objectives);
+                objectives) { Steps = steps };
 
             if (!stats.TryGetValue(cq.TraderId, out var ts))
             {
@@ -139,7 +148,8 @@ public static class ProgressBuilder
         Dictionary<string, SPTarkov.Server.Core.Models.Eft.Common.Tables.QuestStatus> statusById,
         PmcData pmc,
         int level,
-        string? side)
+        string? side,
+        bool traderLocked)
     {
         if (cq.FactionOnly is not null && !string.Equals(cq.FactionOnly, side, StringComparison.OrdinalIgnoreCase))
         {
@@ -147,6 +157,7 @@ public static class ProgressBuilder
         }
 
         var reasons = new List<LockReason>();
+        if (traderLocked) reasons.Add(new TraderLockedLockReason(cq.TraderId));
         foreach (var req in cq.Requirements)
         {
             switch (req)
@@ -160,6 +171,12 @@ public static class ProgressBuilder
                 case LevelRequirement l:
                     if (!Compare(level, l.Compare, l.Value)) reasons.Add(new LevelLockReason(l.Value, l.Compare, level));
                     break;
+                case PrestigeRequirement p:
+                {
+                    var current = pmc.Info?.GetPrestigeLevel("pve") ?? 0;   // SPT 가 시작 조건을 볼 때 쓰는 값
+                    if (!Compare(current, p.Compare, p.Value)) reasons.Add(new PrestigeLockReason(p.Value, p.Compare, current));
+                    break;
+                }
                 case TraderLoyaltyRequirement tl:
                 {
                     var current = TraderInfoOf(pmc, tl.TraderId)?.LoyaltyLevel ?? 0;
@@ -172,6 +189,17 @@ public static class ProgressBuilder
                     if (!Compare(current, tsr.Compare, tsr.Value)) reasons.Add(new TraderStandingLockReason(tsr.TraderId, tsr.Value, tsr.Compare, current));
                     break;
                 }
+                case QuestGroupRequirement g:
+                {
+                    var current = VariableValue(pmc, g.Variable);
+                    if (!Compare(current, g.Compare, g.Value)) reasons.Add(new QuestGroupLockReason(g.TraderId, g.Tier, g.Value, g.Compare, current));
+                    break;
+                }
+                case TraderTalkRequirement talk:
+                    if (!Met(pmc, talk.Variable)) reasons.Add(new TraderTalkLockReason(talk.TraderId));
+                    break;
+                case OtherRequirement { Variable: { } variable } when Met(pmc, variable):
+                    break;
                 case OtherRequirement o:
                     reasons.Add(new OtherLockReason(o.ConditionType, o.Text, o.TargetName));
                     break;
@@ -180,6 +208,17 @@ public static class ProgressBuilder
 
         return reasons;
     }
+
+    /// <summary>SPT 의 MainStoryChapterHelper.GetVariableValue 와 같은 계산. 퀘스트를 직접 세면 변수를 같이 쓰는 퀘스트에서 어긋난다.</summary>
+    private static double VariableValue(PmcData pmc, VariableCondition v)
+        => pmc.Variables is not { } values ? 0
+            : v.Ids.Sum(id => MongoId.IsValidMongoId(id) ? values.GetValueOrDefault(new MongoId(id)) : 0);
+
+    private static bool Met(PmcData pmc, VariableCondition v) => Compare(VariableValue(pmc, v), v.Compare, v.Value);
+
+    private static bool IsTraderLocked(QuestCodex.Catalog.Models.Catalog catalog, PmcData pmc, string traderId)
+        => TraderInfoOf(pmc, traderId)?.Unlocked == false
+           && !(catalog.Traders.TryGetValue(traderId, out var trader) && trader.MetInRaid);
 
     private static SPTarkov.Server.Core.Models.Eft.Common.Tables.TraderInfo? TraderInfoOf(PmcData pmc, string traderId)
     {

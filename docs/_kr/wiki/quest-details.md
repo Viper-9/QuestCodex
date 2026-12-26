@@ -48,17 +48,13 @@ nav_order: 2
 
 ### 아이스브레이커 {#icebreaker}
 
-SPT v5를 앞두고 **아이스브레이커**(Icebreaker) 지도를 미리 준비했습니다. 그전까지는 모드 등으로 서버에 아이스브레이커 맵이 들어오면 바로 표시됩니다.
+**아이스브레이커**(Icebreaker) 지도에는 다른 맵에 없는 정보가 몇 가지 더 나옵니다.
 
 - 층 버튼은 배의 데크입니다(`데크 -3` ~ `데크 10`)
 - 문 툴팁은 열쇠·키카드 문 말고도 키패드 문(코드가 고정이면 코드 포함), 폭약으로 여는 문, 가스 토치로 녹이는 얼어붙은 해치까지 알려 줍니다
 - **배에 선을 대다**(Wiring the Vessel)의 차단기 수리처럼 스위치를 가리키는 수리 목표에도 마커가 찍힙니다
 
 [![배에 선을 대다의 아이스브레이커 지도]({{ '/assets/images/wiki-quest-map-icebreaker.png' | relative_url }})]({{ '/assets/images/wiki-quest-map-icebreaker.png' | relative_url }})
-
-### 확장된 인터체인지 {#expanded-interchange}
-
-인터체인지를 확장하는 모드가 로드돼 있으면 지도와 퀘스트 구역·영역·잠긴 문이 확장판으로 바뀌고, 탭 이름도 **확장된 인터체인지**(Interchange (Expanded))로 나옵니다. 모드가 없으면 아무것도 바뀌지 않습니다.
 
 ## 택일 분기 경고 {#branch-warnings}
 

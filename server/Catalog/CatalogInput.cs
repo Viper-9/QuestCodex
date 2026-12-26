@@ -41,8 +41,6 @@ public sealed record CatalogInput(
     IReadOnlyDictionary<string, string>? HandbookItemParents = null,
     /// <summary>map → zoneId → 영역(스냅샷 Bounds + 모드 WTT Scale·Rotation). InZone·LaunchFlare 목표에만 붙는다.</summary>
     AreaTable? QuestZoneAreas = null,
-    /// <summary>map 키 → 활성 지도 변형 ID(MapVariantDetector). 그대로 Catalog.MapVariants 로 낸다.</summary>
-    IReadOnlyDictionary<string, string>? MapVariants = null,
     /// <summary>map → 스냅샷의 탈출구·환승 좌표(tarkov.dev). 서버 DB 목록(LocationExits)과 합쳐 Catalog.Exits 로 낸다.</summary>
     IReadOnlyDictionary<string, Models.SnapshotExits>? ExitPositions = null,
     /// <summary>map → 서버 DB 의 탈출구(allExtracts)·환승(base.transits). 무엇을 그릴지는 이 목록이 정한다.</summary>
@@ -51,9 +49,9 @@ public sealed record CatalogInput(
     IReadOnlyDictionary<string, Loot.RawLootSource>? LootSources = null,
     /// <summary>map → 서버 DB 의 보스 출현표·스폰 지점. BossSpawnBuilder 가 Catalog.Bosses 로 만든다.</summary>
     IReadOnlyDictionary<string, Models.LocationBosses>? LocationBosses = null,
-    /// <summary>모드가 "이 중 하나만 하면 된다"로 바꾼 목표 묶음(ModAlternativeGroups). null 이면 없음.</summary>
-    IReadOnlyList<AlternativeGroup>? AlternativeGroups = null);
+    /// <summary>메인 스토리 챕터의 퀘스트 ID(TemplateTable.MainQuests). null 이면 챕터를 일반 퀘스트처럼 다룬다.</summary>
+    IReadOnlySet<string>? StoryChapterIds = null,
+    /// <summary>시작 조건 GlobalVariableValue 를 읽는 표. null 이면 해석하지 않고 other 로 낸다.</summary>
+    Requirements.StartVariables? StartVariables = null);
 
 public sealed record HandbookCategoryInput(string? ParentId, string? Icon);
-
-public sealed record AlternativeGroup(string QuestId, IReadOnlyList<string> ConditionIds);

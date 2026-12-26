@@ -3,8 +3,8 @@
 const fs = require('fs')
 const path = require('path')
 
-const dumpDir = process.argv[2] ?? 'F:/SPT4.1.2/BepInEx/plugins/QuestCodex.ZoneDump/dumps'
-const dbDir = process.argv[3] ?? 'F:/SPT4.1.2/SPT_Runtime/SPT_Data/database'
+const dumpDir = process.argv[2] ?? 'F:/SPT5.0/BepInEx/plugins/QuestCodex.ZoneDump/dumps'
+const dbDir = process.argv[3] ?? 'F:/SPT5.0/SPT_Runtime/SPT_Data/database'
 
 const quests = JSON.parse(fs.readFileSync(path.join(dbDir, 'templates/quests.json')))
 const locale = JSON.parse(fs.readFileSync(path.join(dbDir, 'locales/global/kr.json')))
@@ -20,7 +20,10 @@ const want = (zoneId, quest) => {
 }
 for (const quest of Object.values(quests)) {
   for (const c of quest.conditions?.AvailableForFinish ?? []) {
-    if (c.conditionType === 'PlaceBeacon' || c.conditionType === 'LeaveItemAtLocation') want(c.zoneId, quest)
+    if (c.conditionType === 'PlaceBeacon' || c.conditionType === 'LeaveItemAtLocation') {
+      want(c.zoneId, quest)
+      for (const z of c.zoneIds ?? []) want(z, quest) // SPT 5.0
+    }
     if (c.conditionType !== 'CounterCreator') continue
     for (const s of c.counter?.conditions ?? []) {
       if (s.conditionType === 'VisitPlace' || s.conditionType === 'LaunchFlare') want(s.target, quest)

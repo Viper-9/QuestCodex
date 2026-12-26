@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { Catalog, CatalogQuest, Objective, ObjectivePrep, PrepItem } from '../api/catalog'
 import type { ProfileProgress, QuestProgress } from '../api/progress'
 import {
-  aggregateNeeds, countTabByTrader, countTabs,dedupeRows, entryPlace, filterNeedRows, filterProgressQuests, groupByQuest, handoverReady, mapsFromText, placeFinds, isUnreachable, itemKey, itemNeeds,
+  aggregateNeeds, countTabByTrader, countTabs,dedupeRows, entryPlace, filterNeedRows, filterProgressQuests, findMaps, firstOpenObjective, groupByQuest, handoverReady, mapsFromText, placeFinds, isUnreachable, itemKey, itemNeeds,
   mapBrief, mapGroup, mapTabs, mergeSources, missing, objectiveMaps, OTHER_CATEGORY, questCompletion, questTab, sortForTab, raidEntries, raidFinds, raidMapPlan, orderRaidQuests, remaining, rowCategory, searchKey, sortNeedRows,
   type RaidEntry,
 } from './derive'
@@ -234,6 +234,17 @@ describe('raidEntries 숨은 목표', () => {
   })
 })
 
+describe('raidEntries 장치 작동', () => {
+  it('LocationTrigger(쇄빙선 장비 수리)는 레이드 목표다', () => {
+    const wiring = quest('wiring', [
+      { ...obj('fix', 'LocationTrigger'), locations: [{ map: 'icebreaker', points: [{ x: 1, y: 2, z: 3 }] }] },
+      obj('report', 'HandoverItem'),
+    ], { locationKey: 'icebreaker' })
+    expect(raidEntries(catalog([wiring]), progress({ wiring: qp('Started') })).map((e) => [e.objective.conditionId, e.maps]))
+      .toEqual([['fix', ['icebreaker']]])
+  })
+})
+
 describe('raidEntries 퀘스트 아이템 찾기', () => {
   it('좌표가 있는 찾기만 아이템이 생기는 맵의 레이드 목표가 된다', () => {
     const db = quest('db', [
@@ -281,8 +292,8 @@ describe('raidEntries / mapTabs / mapBrief', () => {
     expect(tabs.find((t) => t.key === 'woods')?.count).toBe(2)
     expect(mapTabs([{ ...entries[0], maps: ['modmap'] }]).at(-1)).toEqual({ key: 'modmap', count: 1 })
     // 모드 맵은 목표가 없어도 서버에 있으면(catalog.exits 키) 탭이 생긴다 — 변종 키는 한 탭으로
-    const withServer = mapTabs(entries, ['icebreaker', 'factory4_night', 'sandbox_high'])
-    expect(withServer.at(-1)).toEqual({ key: 'icebreaker', count: 0 })
+    const withServer = mapTabs(entries, ['modmap', 'factory4_night', 'sandbox_high'])
+    expect(withServer.at(-1)).toEqual({ key: 'modmap', count: 0 })
     expect(withServer).toHaveLength(tabs.length + 1)
   })
   it('브리핑: 설치 아이템 합산, 어느 맵이든 목표 포함, 장비·특수 조건', () => {
@@ -378,6 +389,65 @@ describe('raidFinds', () => {
   })
 })
 
+describe('스토리 챕터', () => {
+  const step = (questId: string, number: number, locationKey: string | null = null) => ({ questId, number, locationKey })
+  const tour = quest('tour', [
+    { ...obj('door', 'CounterCreator'), step: step('s1', 1, 'shoreline') },
+    { ...obj('give', 'HandoverItem', prep({ item: item({ items: [jammer] }) })), step: step('s2', 2) },
+    { ...obj('find2', 'FindItem'), text: 'Find it on Customs', step: step('s2', 2) },
+    { ...obj('later', 'CounterCreator'), step: step('s3', 3, 'woods') },
+    { ...obj('give3', 'HandoverItem', prep({ item: item({ items: [marker] }) })), step: step('s3', 3, 'woods') },
+    { ...obj('find3', 'FindItem'), text: 'Find it on Woods', step: step('s3', 3, 'woods') },
+  ], { locationKey: 'lighthouse' })
+  const p = (s1: string, s2: string, s3: string) => progress({ tour: { ...qp('Started'), steps: { s1, s2, s3 } } })
+
+  it('레이드 목표는 진행 중인 단계만, 맵은 단계의 맵', () => {
+    expect(raidEntries(catalog([tour]), p('Started', 'Started', 'Locked')).map((e) => [e.objective.conditionId, e.maps]))
+      .toEqual([['door', ['shoreline']]])
+    expect(raidEntries(catalog([tour]), progress({ tour: qp('Started') }))).toEqual([])
+  })
+  it('좌표가 단계의 맵에 없으면 좌표의 맵, 단계에 맵이 없으면 문장 다음에 좌표', () => {
+    const at = (map: string) => [{ map, points: [{ x: 0, y: 0, z: 0 }] }]
+    const o = (id: string, text: string, map: string, home: string | null, p: ObjectivePrep | null = null) =>
+      ({ ...obj(id, 'CounterCreator', p), text, locations: at(map), step: step('s1', 1, home) })
+    const ticket = quest('ticket', [
+      o('gate', 'Reach the entrance', 'shoreline', 'shoreline'),
+      o('armory', 'Find the armory', 'terminal', 'shoreline'),
+      o('escape', 'Escape', 'terminal', 'shoreline', prep({ mapKeys: ['woods'] })),
+      o('hover', 'Board the hovercraft on Shoreline', 'icebreaker', null),
+      o('engine', 'Reach the engine room', 'icebreaker', null),
+    ])
+    const plain = quest('plain', [
+      { ...obj('n1', 'CounterCreator'), locations: at('laboratory') },
+    ], { locationKey: 'factory4_day' })
+    const plainAny = quest('plainAny', [{ ...obj('n2', 'CounterCreator'), locations: at('woods') }])
+    const entries = raidEntries(catalog([ticket, plain, plainAny]), progress({
+      ticket: { ...qp('Started'), steps: { s1: 'Started' } }, plain: qp('Started'), plainAny: qp('Started'),
+    }))
+    expect(entries.map((e) => [e.objective.conditionId, e.maps, e.inferred])).toEqual([
+      ['gate', ['shoreline'], false],
+      ['armory', ['terminal'], false],
+      ['escape', ['woods'], false],
+      ['hover', ['shoreline'], true],
+      ['engine', ['icebreaker'], false],
+      ['n1', ['factory4_day'], false],   // 일반 퀘스트는 그대로
+      ['n2', [], false],
+    ])
+  })
+  it('필요 아이템도 진행 중인 단계만', () => {
+    expect(itemNeeds(catalog([tour]), p('Success', 'Started', 'Locked')).map((n) => n.objective.conditionId)).toEqual(['give'])
+  })
+  it('구해 올 것의 맵은 같은 단계의 문장에서만', () => {
+    const cat = catalog([tour])
+    const [row] = raidFinds(cat, p('Success', 'Started', 'Locked'), {})
+    expect(findMaps(row, cat)).toEqual(['bigmap'])
+  })
+  it('줄 요약은 잠긴 단계의 문구를 쓰지 않는다', () => {
+    expect(firstOpenObjective(tour, p('Locked', 'Locked', 'Started').quests.tour)?.conditionId).toBe('later')
+    expect(firstOpenObjective(tour, p('Success', 'Locked', 'Locked').quests.tour)).toBeNull()
+  })
+})
+
 describe('handoverReady', () => {
   it('퀘스트 안에서 합산해 보유로 채울 수 있는 제출 목표 수', () => {
     const q = quest('q', [
@@ -460,6 +530,13 @@ describe('questTab / countTabs / filterProgressQuests', () => {
       e: qp('Locked', {}, [lockOn('a'), lockOn('c')]),
     })
     expect(sortForTab(Object.values(cat.quests), prog, 'locked').map((q) => q.id)).toEqual(['a', 'b', 'c', 'd', 'e', 'lv'])
+  })
+  it('잠김: 상인 등급 퀘스트는 모자란 개수만큼 멀고, 막 채운 퀘스트는 맨 앞', () => {
+    const group = (value: number) => ({ requirements: [{ kind: 'questGroup' as const, traderId: 't1', tier: 1, value, compare: '>=', quests: [] }] })
+    const short = (need: number) => [{ kind: 'questGroup' as const, traderId: 't1', tier: 1, need, compare: '>=', current: 1 }]
+    const cat = catalog([quest('five', [], group(5)), quest('two', [], group(2)), quest('met', [], group(1)), quest('unknown', [])])
+    const prog = progress({ five: qp('Locked', {}, short(5)), two: qp('Locked', {}, short(2)), met: qp('Locked'), unknown: qp('Locked') })
+    expect(sortForTab(Object.values(cat.quests), prog, 'locked').map((q) => q.id)).toEqual(['met', 'two', 'five', 'unknown'])
   })
   it('완료: 끝난 시각 최신순, 시각 없으면 맨 뒤', () => {
     const cat = catalog([quest('old', []), quest('none', []), quest('new', [])])

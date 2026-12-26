@@ -2,14 +2,14 @@
 // For each map it prints the dump time, whether it has collider data (plugin 0.0.2+), zone/collider/door counts,
 // ids that are new since the repo copy (split into WTT mod zones and others) and ids that went missing.
 // Usage: node check-dump.js <map> [<map> ...]   e.g. node check-dump.js bigmap labyrinth
-//   env QUESTCODEX_GAME_DUMPS  plugin dump folder (default F:/SPT4.1.2/BepInEx/plugins/QuestCodex.ZoneDump/dumps)
-//   env QUESTCODEX_MODS        SPT user/mods folder (default F:/SPT4.1.2/SPT_Runtime/user/mods)
+//   env QUESTCODEX_GAME_DUMPS  plugin dump folder (default F:/SPT5.0/BepInEx/plugins/QuestCodex.ZoneDump/dumps)
+//   env QUESTCODEX_MODS        SPT user/mods folder (default F:/SPT5.0/SPT_Runtime/user/mods)
 const fs = require('fs')
 const path = require('path')
 
-const GAME = process.env.QUESTCODEX_GAME_DUMPS ?? 'F:/SPT4.1.2/BepInEx/plugins/QuestCodex.ZoneDump/dumps'
+const GAME = process.env.QUESTCODEX_GAME_DUMPS ?? 'F:/SPT5.0/BepInEx/plugins/QuestCodex.ZoneDump/dumps'
 const REPO = path.join(__dirname, 'dumps')
-const MODS = process.env.QUESTCODEX_MODS ?? 'F:/SPT4.1.2/SPT_Runtime/user/mods'
+const MODS = process.env.QUESTCODEX_MODS ?? 'F:/SPT5.0/SPT_Runtime/user/mods'
 
 const wtt = new Set()
 for (const m of fs.existsSync(MODS) ? fs.readdirSync(MODS) : []) {

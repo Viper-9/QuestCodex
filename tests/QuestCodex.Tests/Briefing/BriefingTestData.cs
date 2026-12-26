@@ -43,11 +43,10 @@ internal static class B
         IEnumerable<CatalogQuest> quests, string lang = "en",
         SortedDictionary<string, List<MapExit>>? exits = null,
         SortedDictionary<string, List<LockedDoor>>? doors = null,
-        SortedDictionary<string, string>? variants = null,
         SortedDictionary<string, CatalogTrader>? traders = null)
         => new("", "", DateTimeOffset.UnixEpoch, lang, traders ?? new(StringComparer.Ordinal),
             new(quests.ToDictionary(q => q.Id), StringComparer.Ordinal), new(), [], [], new(),
-            doors ?? new(StringComparer.Ordinal), variants ?? new(StringComparer.Ordinal), exits ?? new(StringComparer.Ordinal), new(), new());
+            doors ?? new(StringComparer.Ordinal), exits ?? new(StringComparer.Ordinal), new(), new());
 
     public static ObjectiveProgress Op(double current, double? target, bool done = false) => new(current, target, done);
 

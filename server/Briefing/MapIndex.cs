@@ -2,9 +2,8 @@ using System.Text.Json;
 
 namespace QuestCodex.Briefing;
 
-// maps/index.json 의 한 항목. Key 는 지도 폴더 이름, InternalNames 는 이 지도를 쓰는 로케이션 ID,
-// Variants 는 변형 ID 별 폴더.
-public sealed record MapIndexEntry(string Key, IReadOnlyList<string> InternalNames, IReadOnlyDictionary<string, string>? Variants = null);
+// maps/index.json 의 한 항목. Key 는 지도 폴더 이름, InternalNames 는 이 지도를 쓰는 로케이션 ID.
+public sealed record MapIndexEntry(string Key, IReadOnlyList<string> InternalNames);
 
 // 웹이 지도 폴더를 고를 때 쓰는 maps/index.json. 브리핑 응답의 mapFolder, hasMap 도 이걸 보고 정한다.
 public sealed record MapIndex(IReadOnlyList<MapIndexEntry> Maps)
@@ -34,17 +33,6 @@ public sealed record MapIndex(IReadOnlyList<MapIndexEntry> Maps)
         {
             return Empty;
         }
-    }
-
-    // 웹 mapProjection.ts applyMapVariants 와 같다. 서버에 켜진 변형(catalog.MapVariants)이 있으면 Key 만 변형 폴더로 바꾼다.
-    public MapIndex WithVariants(IReadOnlyDictionary<string, string> active)
-    {
-        if (active.Count == 0) return this;
-        return new MapIndex(Maps.Select(d =>
-        {
-            var variant = d.InternalNames.Select(n => active.GetValueOrDefault(n.ToLowerInvariant())).FirstOrDefault(v => v is not null);
-            return variant is not null && d.Variants is not null && d.Variants.TryGetValue(variant, out var folder) ? d with { Key = folder } : d;
-        }).ToList());
     }
 
     // 로케이션 ID 로 지도 폴더를 찾는다. 대소문자는 무시. 웹 mapProjection.ts mapKeyFor 와 같다.

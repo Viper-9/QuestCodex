@@ -30,10 +30,8 @@ public class CatalogService(
     LocaleTable localeTable,
     VanillaSnapshot vanilla,
     ModQuestIndex modQuestIndex,
-    ModAlternativeGroups modAlternativeGroups,
     QuestZoneSnapshot questZoneSnapshot,
     ModQuestZoneIndex modQuestZoneIndex,
-    MapVariantDetector mapVariants,
     ImageRouterService imageRouterService,
     IReadOnlyList<SptMod> loadedMods,
     FileUtil fileUtil,
@@ -190,7 +188,7 @@ public class CatalogService(
             VanillaQuestIds: vanilla.QuestIds,
             VanillaSnapshotSptVersion: vanilla.SptVersion,
             ModQuestOrigins: modQuestIndex.QuestOrigins,
-            ModQuestScanWarnings: [.. modQuestIndex.Warnings, .. modAlternativeGroups.Warnings],
+            ModQuestScanWarnings: modQuestIndex.Warnings,
             AvatarIsServable: IsAvatarServable,
             QuestZones: locations.Zones,
             QuestItemSpawns: loot.QuestItemSpawns,
@@ -200,12 +198,13 @@ public class CatalogService(
             HandbookCategories: handbook.Categories,
             HandbookItemParents: handbook.ItemParents,
             QuestZoneAreas: locations.Areas,
-            MapVariants: mapVariants.Active,
             ExitPositions: questZoneSnapshot.Exits,
             LocationExits: locations.Exits,
             LocationBosses: locations.Bosses,
             LootSources: loot.LootSources,
-            AlternativeGroups: modAlternativeGroups.Groups);
+            StoryChapterIds: templateTable.MainQuests.Chapters.Select(c => c.ChapterId.ToString()).ToHashSet(StringComparer.Ordinal),
+            StartVariables: QuestCodex.Catalog.Requirements.StartVariables.From(
+                templateTable.VariableGroups, templateTable.QuestVariables.Values, templateTable.Dialogue));
 
         var catalog = CatalogBuilder.Build(input, started);
 
@@ -406,10 +405,10 @@ public class CatalogService(
                 })
                 .ToList();
             var points = (location.Base.SpawnPointParams ?? [])
-                .Where(p => p is not null && !string.IsNullOrEmpty(p.BotZoneName) && p.Position.HasValue)
+                .Where(p => p is not null && !string.IsNullOrEmpty(p.BotZoneName))
                 .Select(p => new QuestCodex.Catalog.Models.BossZonePoint(
                     p.BotZoneName!,
-                    new QuestCodex.Catalog.Models.MapPoint(p.Position!.Value.X, p.Position.Value.Y, p.Position.Value.Z),
+                    new QuestCodex.Catalog.Models.MapPoint(p.Position.X, p.Position.Y, p.Position.Z),
                     p.Categories?.Contains("Boss") ?? false))
                 .ToList();
             return new QuestCodex.Catalog.Models.LocationBosses(rows, points);
@@ -436,8 +435,8 @@ public class CatalogService(
             }
 
             var transits = (location.Base.Transits ?? [])
-                .Where(t => t?.Id is not null)
-                .Select(t => new QuestCodex.Catalog.Models.LocationTransitRow(t.Id!.Value.ToString(System.Globalization.CultureInfo.InvariantCulture), t.IsActive ?? false, t.Location ?? ""))
+                .Where(t => t is not null)
+                .Select(t => new QuestCodex.Catalog.Models.LocationTransitRow(t.Id.ToString(System.Globalization.CultureInfo.InvariantCulture), t.IsActive, t.Location ?? ""))
                 .ToList();
             return rows.Count == 0 && transits.Count == 0 ? null : new QuestCodex.Catalog.Models.LocationExits(rows, transits);
         }

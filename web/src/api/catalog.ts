@@ -13,8 +13,12 @@ export type FactionOnly = 'bear' | 'usec' | null
 export type Requirement =
   | { kind: 'quest'; questId: string; needStatuses: string[]; availableAfterSec: number; resolved: boolean }
   | { kind: 'level'; value: number; compare: string }
+  | { kind: 'prestige'; value: number; compare: string }
   | { kind: 'traderLoyalty'; traderId: string; value: number; compare: string }
   | { kind: 'traderStanding'; traderId: string; value: number; compare: string }
+  /** 그 상인의 그 등급 퀘스트를 value 개 완료. quests 의 한 칸은 몇 개를 끝내도 1개로 센다(진영별 짝 등) */
+  | { kind: 'questGroup'; traderId: string; tier: number; value: number; compare: string; quests: string[][] }
+  | { kind: 'traderTalk'; traderId: string }
   | { kind: 'other'; conditionType: string; text: string; targetName: string | null }   // text 가 비면 조건 로케일 없음
 
 export interface ItemRef {
@@ -155,10 +159,19 @@ export interface Objective {
   locations?: ObjectiveLocation[]
   /** 이 목표가 게임에 보이려면 먼저 끝나야 하는 같은 퀘스트의 조건 ID. 대부분 빈 배열, 필드가 생기기 전 서버는 undefined. */
   visibleAfter?: string[]
-  /** 택1 묶음을 합친 목표면 묶음의 조건 ID 전부(자기 포함). 아니면 빈 배열, 필드가 생기기 전 서버는 undefined. */
-  anyOf?: string[]
   /** 처치·명중 목표가 인정하는 적(하위 조건마다 하나). 그 밖의 목표는 빈 배열, 필드가 생기기 전 서버는 undefined. */
   enemies?: EnemyRule[]
+  /** 스토리 챕터의 목표면 속한 단계. 일반 퀘스트는 null, 필드가 생기기 전 서버는 undefined. */
+  step?: ObjectiveStep | null
+}
+
+/** 스토리 챕터의 단계(하위 퀘스트). number 는 챕터 안 순서(1부터), locationKey 는 그 단계에 묶인 맵 키 */
+export interface ObjectiveStep {
+  questId: string
+  number: number
+  locationKey: string | null
+  /** 이 단계부터 한 엔딩으로 가는 루트가 시작된다. 필드가 생기기 전 서버는 undefined */
+  ending?: string | null
 }
 
 /**
@@ -182,8 +195,10 @@ export type Reward =
   | { kind: 'traderStanding'; traderId: string; value: number }
   | { kind: 'experience'; value: number }
   | { kind: 'skill'; skill: string; value: number }
-  | { kind: 'achievement'; achievementId: string }
-  | { kind: 'other'; rewardType: string }
+  /** name 이 없으면(로케일에 없음, 필드가 생기기 전 서버) ID 를 보인다 */
+  | { kind: 'achievement'; achievementId: string; name?: string | null }
+  /** name 은 주는 것의 이름(은신처 꾸미기, 대화가 열리는 상인). 모르면 null */
+  | { kind: 'other'; rewardType: string; name?: string | null }
 
 /** 대상 퀘스트가 statuses 중 하나가 되면 이 퀘스트는 실패한다 (conditions.Fail 의 Quest 조건 = 배타 분기) */
 export interface FailTrigger {
@@ -250,12 +265,12 @@ export interface Catalog {
   itemCategoryOf: Record<string, string>
   /** 서버 맵 키 → 잠긴 문. 필드가 생기기 전 서버(구버전 DLL)는 보내지 않는다. */
   lockedDoors?: Record<string, LockedDoor[]>
-  /** 서버 맵 키 → 활성 지도 변형 ID(맵 교체 모드가 로드된 서버만, 예: interchange → manimal). 구버전 서버는 보내지 않는다. */
-  mapVariants?: Record<string, string>
   /** 서버 맵 키 → 탈출구·환승. 구버전 서버면 undefined. */
   exits?: Record<string, MapExit[]>
   /** 서버 맵 키 → 바닐라 보스 출현 구역·확률. 구버전 서버면 undefined. */
   bosses?: Record<string, MapBossSpawns>
+  /** 보이는 퀘스트의 조건이 가리키는, 게임이 이름 없이 숨겨 둔 퀘스트 */
+  hiddenQuests?: string[]
   /** 아이템 tpl → 주로 나오는 곳(Collector 제출 아이템만). 구버전 서버면 undefined. */
   lootSources?: Record<string, LootSource>
 }

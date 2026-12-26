@@ -64,6 +64,10 @@ public static class RaidNeeds
     public static QuestProgress QuestProgressOf(ProfileProgress p, string questId)
         => p.Quests.TryGetValue(questId, out var qp) ? qp : Locked;
 
+    // 스토리 챕터는 진행 중인 단계의 목표만 센다. 일반 퀘스트의 목표는 항상 참.
+    public static bool IsActive(Objective o, QuestProgress qp)
+        => o.Step is not { } step || (qp.Steps is { } steps && steps.TryGetValue(step.QuestId, out var status) && status == "Started");
+
     public static double Remaining(Objective o, ObjectiveProgress? op)
     {
         if (op?.Done == true) return 0;
@@ -97,7 +101,7 @@ public static class RaidNeeds
             if (!accept(qp)) continue;
             foreach (var o in quest.Objectives)
             {
-                if (o.Prep?.Item is null) continue;
+                if (o.Prep?.Item is null || !IsActive(o, qp)) continue;
                 var count = Remaining(o, qp.Objectives.GetValueOrDefault(o.ConditionId));
                 if (count > 0) list.Add(new ItemNeed(quest, o, count));
             }

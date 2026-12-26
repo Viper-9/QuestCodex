@@ -1,6 +1,7 @@
 using QuestCodex.Catalog;
 using QuestCodex.Catalog.Models;
 using QuestCodex.Catalog.Rewards;
+using SPTarkov.Server.Core.Models.Eft.Common.Tables;
 using SPTarkov.Server.Core.Models.Enums;
 using SPTarkov.Server.Core.Utils.Json;
 using static QuestCodex.Tests.Fixtures;
@@ -60,7 +61,7 @@ public class RewardParserTests
     public void AssortUnlock_uses_items_template_not_target()
     {
         var reward = Reward(RewardType.AssortmentUnlock, items: [Item(M4)], target: "synthetic-preview-id", loyalty: 2,
-            traderId: new StringOrInt(Prapor, null));
+            traderId: new StringOrInt(Prapor));
 
         var r = Assert.IsType<AssortUnlockReward>(NewParser().Parse(reward, [], "q"));
 
@@ -74,7 +75,7 @@ public class RewardParserTests
     public void AssortUnlock_with_empty_items_keeps_null_tpl_and_warns()
     {
         var warnings = new List<CatalogWarning>();
-        var reward = Reward(RewardType.AssortmentUnlock, items: [], loyalty: 1, traderId: new StringOrInt(Prapor, null));
+        var reward = Reward(RewardType.AssortmentUnlock, items: [], loyalty: 1, traderId: new StringOrInt(Prapor));
 
         var r = Assert.IsType<AssortUnlockReward>(NewParser().Parse(reward, warnings, "q"));
 
@@ -89,7 +90,7 @@ public class RewardParserTests
     [InlineData(null, "10")]
     public void ProductionScheme_reads_area_type_from_trader_id_int_or_string(int? num, string? str)
     {
-        var reward = Reward(RewardType.ProductionScheme, items: [Item(M4)], traderId: new StringOrInt(str, num));
+        var reward = Reward(RewardType.ProductionScheme, items: [Item(M4)], traderId: str is null ? new StringOrInt(num!.Value) : new StringOrInt(str));
 
         var r = Assert.IsType<ProductionReward>(NewParser().Parse(reward, [], "q"));
 
@@ -109,6 +110,29 @@ public class RewardParserTests
         var sk = Assert.IsType<SkillReward>(p.Parse(Reward(RewardType.Skill, value: 100, target: "Sniper"), [], "q"));
         Assert.Equal("Sniper", sk.Skill);
         Assert.Equal("ach-1", Assert.IsType<AchievementReward>(p.Parse(Reward(RewardType.Achievement, target: "ach-1"), [], "q")).AchievementId);
+    }
+
+    [Fact]
+    public void Achievement_reward_takes_its_name_from_the_locale()
+    {
+        // 업적 이름의 로케일 키는 아이템과 달리 소문자 "name" 이다
+        var none = new Dictionary<SPTarkov.Server.Core.Models.Common.MongoId, SPTarkov.Server.Core.Models.Eft.Common.Tables.TemplateItem>();
+        var locale = new LocaleResolver(new Dictionary<string, string> { ["ach-1 name"] = "길잡이" }, new Dictionary<string, string>());
+        var p = new RewardParser(new ItemCategorizer(none), locale, none);
+
+        Assert.Equal("길잡이", Assert.IsType<AchievementReward>(p.Parse(Reward(RewardType.Achievement, target: "ach-1"), [], "q")).Name);
+        Assert.Null(Assert.IsType<AchievementReward>(p.Parse(Reward(RewardType.Achievement, target: "ach-2"), [], "q")).Name);
+    }
+
+    [Fact]
+    public void Other_rewards_carry_the_name_of_what_they_give()
+    {
+        var locale = new LocaleResolver(new Dictionary<string, string> { ["style-1 Name"] = "Red paint", ["trader-1 Nickname"] = "예거" }, new Dictionary<string, string>());
+        var p = new RewardParser(new ItemCategorizer(Dict<TemplateItem>()), locale, Dict<TemplateItem>());
+
+        Assert.Equal(new OtherReward("CustomizationDirect", "Red paint"), p.Parse(Reward(RewardType.CustomizationDirect, target: "style-1"), [], "q"));
+        Assert.Equal(new OtherReward("TraderDialogueUnlock", "예거"), p.Parse(Reward(RewardType.TraderDialogueUnlock, target: "trader-1"), [], "q"));
+        Assert.Equal(new OtherReward("Pockets"), p.Parse(Reward(RewardType.Pockets, target: "pockets"), [], "q"));
     }
 
     [Fact]

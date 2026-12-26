@@ -34,7 +34,11 @@ public class PrepParserTests
         ["Lighthouse"] = "등대",
         ["Sandbox"] = "그라운드 제로",
         ["Sandbox_high"] = "그라운드 제로",
-        ["laboratory"] = "연구소",
+        // SPT 5.0 로케일: 연구소는 키가 대문자로 시작하고, 터미널은 맵 키가 없이 로케이션 ID 이름만 있다
+        ["Laboratory"] = "연구소",
+        ["laboratory_dark"] = "연구소",
+        ["Sandbox_start"] = "그라운드 제로",
+        ["65cc8f81a9aac3e77d0cfd3e Name"] = "터미널",
         ["5704e4dad2720bb55b8b4567 Name"] = "등대",
         ["E9_sniper"] = "클리모프 거리",
     };
@@ -171,14 +175,16 @@ public class PrepParserTests
     }
 
     [Fact]
-    public void Map_variant_without_a_locale_name_borrows_the_base_map_name()
+    public void Map_whose_key_has_no_locale_name_uses_the_name_listed_under_another_key()
     {
-        // 라이브 EFT 의 어두운 연구소(laboratory_dark)는 4.1.5 로케일에 이름이 없다 — 모드가 조건에 넣으면 키가 그대로 보였다
         var q = Quest(Id(1), finish: [Counter(Id(201), subs: [Kills(), Location("laboratory", "laboratory_dark")])]);
         var prep = Build(q).Objectives[0].Prep!;
 
         Assert.Equal(["연구소"], prep.Maps);
         Assert.Equal(["laboratory", "laboratory_dark"], prep.MapKeys);
+
+        var terminal = Quest(Id(1), finish: [Counter(Id(201), subs: [Kills(), Location("Terminal")])]);
+        Assert.Equal(["터미널"], Build(terminal).Objectives[0].Prep!.Maps);
     }
 
     [Fact]
@@ -192,7 +198,7 @@ public class PrepParserTests
     }
 
     [Fact]
-    public void Ground_zero_start_area_borrows_the_ground_zero_name()
+    public void Ground_zero_start_area_has_the_ground_zero_name()
     {
         var q = Quest(Id(1), finish: [Counter(Id(201), subs: [Kills(), Location("Lighthouse", "Sandbox_start")])]);
 

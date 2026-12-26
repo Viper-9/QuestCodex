@@ -74,6 +74,33 @@ describe('sourcePath', () => {
     expect(sourcePath(cat, progress({ T: qp('Locked') }), src('T')).blockReason).toEqual({ kind: 'unknownLock', questId: 'T' })
   })
 
+  it('5-1. 카탈로그에 없는 선행은 서버의 잠김 사유로 충족 여부를 안다', () => {
+    const cat = catalog([quest('A', { requirements: [after('hidden', 'Success')] }), quest('T', { requirements: [after('A', 'Success')] })])
+    // 끝냈으면 사유에 없다 — 수락한 퀘스트도 마찬가지
+    for (const a of [qp('Started'), qp('Locked', [{ kind: 'level', need: 99, compare: '>=', current: 1 }])]) {
+      const met = sourcePath(cat, progress({ A: a, T: locked }), src('T'))
+      expect(met.state).toBe('reachable')
+      expect(met.steps.map((s) => s.questId)).toEqual(['A', 'T'])
+    }
+
+    const waiting = qp('Locked', [{ kind: 'quest', questId: 'hidden', needStatuses: ['Success'], currentStatus: 'Locked' }])
+    expect(sourcePath(cat, progress({ A: waiting, T: locked }), src('T')).blockReason).toEqual({ kind: 'unknownLock', questId: 'hidden' })
+  })
+
+  const group = (value: number): Requirement => ({ kind: 'questGroup', traderId: 't1', tier: 3, value, compare: '>=', quests: [['X'], ['Y'], ['Z']] })
+  const short = (need: number, current: number) => ({ kind: 'questGroup' as const, traderId: 't1', tier: 3, need, compare: '>=', current })
+  it('5-2. 상인 등급 퀘스트 개수는 단계가 아니라 조건으로 — 같은 등급이면 가장 많이 모자란 수', () => {
+    const cat = catalog([quest('X'), quest('A', { requirements: [group(2)] }), quest('T', { requirements: [after('A', 'Success'), group(5)] })])
+    const plan = sourcePath(cat, progress({ A: qp('Locked', [short(2, 1)]), T: qp('Locked', [short(5, 1)]) }), src('T'))
+    expect(plan.state).toBe('reachable')
+    expect(plan.steps.map((s) => s.questId)).toEqual(['A', 'T'])
+    expect(plan.groupReqs).toEqual([{ traderId: 't1', tier: 3, missing: 4 }])
+  })
+  it('5-3. 개수를 막 채워 사유가 사라졌는데 아직 Locked 면 열 수 없는 퀘스트가 아니다', () => {
+    const cat = catalog([quest('T', { requirements: [group(2)] }), quest('U', { requirements: [{ kind: 'traderTalk', traderId: 't1' }] })])
+    for (const id of ['T', 'U']) expect(sourcePath(cat, progress({ [id]: qp('Locked') }), src(id))).toMatchObject({ state: 'reachable', groupReqs: [] })
+  })
+
   it('6. started 보상은 목표를 수락만 해도 해금', () => {
     const cat = catalog([quest('T')])
     expect(sourcePath(cat, progress({ T: qp('Started') }), src('T', { phase: 'started' })).state).toBe('unlocked')

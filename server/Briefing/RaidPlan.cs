@@ -28,7 +28,7 @@ public static class RaidPlan
     public static readonly IReadOnlyList<string> MapOrder =
     [
         "bigmap", "factory4_day", "woods", "shoreline", "interchange", "rezervbase",
-        "lighthouse", "tarkovstreets", "sandbox", "laboratory", "labyrinth",
+        "lighthouse", "tarkovstreets", "sandbox", "laboratory", "labyrinth", "icebreaker", "terminal",
     ];
 
     // 같은 맵의 변종(야간 공장, 고레벨 그라운드 제로 등)은 한 탭으로 묶는다.
@@ -64,7 +64,7 @@ public static class RaidPlan
 
     // 레이드 안에서 하는 목표 종류. 제출·레벨 같은 목표는 브리핑에 넣지 않는다.
     private static readonly HashSet<string> RaidTypes = new(StringComparer.Ordinal)
-        { "CounterCreator", "LeaveItemAtLocation", "PlaceBeacon", "VisitPlace" };
+        { "CounterCreator", "LeaveItemAtLocation", "PlaceBeacon", "VisitPlace", "LocationTrigger" };
 
     // 찾기는 정해진 자리에 생기는 퀘스트 아이템(좌표가 있는 것)만 레이드 목표로 본다.
     // 어디서나 줍는 일반 아이템은 찾을 것 목록에만 둔다.
@@ -73,13 +73,27 @@ public static class RaidPlan
     private static bool IsQuestItemFind(Objective o) => o.ConditionType == "FindItem" && o.Locations.Count > 0;
 
     // 목표 조건에 맵이 없으면 퀘스트에 묶인 맵을 쓴다. 퀘스트 아이템 찾기는 아이템이 생기는 맵을 쓴다.
+    // 스토리 챕터의 목표는 퀘스트의 맵 대신 단계의 맵을 쓰되, 좌표가 그 맵에 없으면 좌표의 맵을 쓴다.
+    // 티켓의 터미널 탈출 단계는 데이터에 해안선으로 적혀 있다.
     public static IReadOnlyList<string> ObjectiveMaps(CatalogQuest q, Objective o)
     {
         var keys = o.Prep?.MapKeys ?? [];
-        IReadOnlyList<string> src = IsQuestItemFind(o) ? o.Locations.Select(l => l.Map).ToList()
-            : keys.Count > 0 ? keys : q.LocationKey is { } l ? [l] : [];
+        if (IsQuestItemFind(o)) return LocationMaps(o);
+        if (keys.Count > 0) return MapGroups(keys);
+        if (o.Step is not { } step) return MapGroups(q.LocationKey is { } l ? [l] : []);
+        var home = MapGroups(step.LocationKey is { } s ? [s] : []);
+        var placed = LocationMaps(o);
+        return home.Count > 0 && placed.Count > 0 && !placed.Contains(home[0]) ? placed : home;
+    }
+
+    // 좌표가 있는 맵(탭 키)
+    private static IReadOnlyList<string> LocationMaps(Objective o) => MapGroups(o.Locations.Select(l => l.Map));
+
+    // 맵 키를 탭 키로 바꾼다. 중복 없이, 처음 나온 순서.
+    private static IReadOnlyList<string> MapGroups(IEnumerable<string> keys)
+    {
         var list = new List<string>();
-        foreach (var k in src)
+        foreach (var k in keys)
         {
             if (MapGroup(k) is { } g && !list.Contains(g)) list.Add(g);
         }
@@ -99,12 +113,14 @@ public static class RaidPlan
             if (qp.Status != "Started") continue;
             foreach (var o in quest.Objectives)
             {
-                if (!IsRaidObjective(o) || IsHidden(quest, o, qp)) continue;
+                if (!IsRaidObjective(o) || !RaidNeeds.IsActive(o, qp) || IsHidden(quest, o, qp)) continue;
                 var op = qp.Objectives.GetValueOrDefault(o.ConditionId);
                 if (op?.Done == true) continue;
                 var known = ObjectiveMaps(quest, o);
                 IReadOnlyList<string> guessed = known.Count == 0 ? MapsFromText(o.Text) : [];
-                list.Add(new RaidEntry(quest, o, op, known.Count > 0 ? known : guessed, guessed.Count > 0));
+                // 맵이 없는 스토리 단계는 문장 다음에 좌표를 본다. 쇄빙선행 호버크래프트처럼 좌표(도착지)보다 문장(타는 곳)이 맞는 목표가 있다.
+                var maps = known.Count > 0 ? known : guessed.Count > 0 ? guessed : o.Step is not null ? LocationMaps(o) : [];
+                list.Add(new RaidEntry(quest, o, op, maps, guessed.Count > 0));
             }
         }
         return list;

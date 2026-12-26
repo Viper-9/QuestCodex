@@ -14,7 +14,7 @@ nav_order: 2
 
 ## 요구 사항 {#requirements}
 
-- SPT 서버 `~4.1.6`
+- SPT 서버 `~5.0.0`
 - 게임 안에서 여는 단축키는 zip 에 함께 든 클라이언트 플러그인이 담당합니다. 필요 없으면 `BepInEx` 폴더는 설치하지 않아도 됩니다.
 
 ## 설치 {#installation}

@@ -68,6 +68,21 @@ public class ExitBuilderTests
             exits["interchange"].Select(e => (e.Key, e.Kind)));
     }
 
+    /// <summary>세관 Railroad to Reserve(5.0): PMC 키가 스캐브에게도 열려 있어 이미 공용인데, 같은 자리에 스캐브 전용 키가 또 있다.</summary>
+    [Fact]
+    public void Scav_key_merges_into_a_same_named_shared_exit()
+    {
+        var positions = new SnapshotExits(
+            [
+                new SnapshotExit("pmc_rail", "Railroad to Reserve", new MapPoint(489.06, 3.83, 221.39)),
+                new SnapshotExit("scav_rail", "Railroad to Reserve", new MapPoint(489.06, 3.95, 221.39)),
+            ],
+            []);
+        var (exits, _) = Build([Row("pmc_rail", "Pmc"), Row("pmc_rail", "Scav"), Row("scav_rail", "Scav")], positions);
+
+        Assert.Equal([("pmc_rail", "shared")], exits["interchange"].Select(e => (e.Key, e.Kind)));
+    }
+
     [Fact]
     public void Requirement_text_fills_the_amount_and_currency()
     {

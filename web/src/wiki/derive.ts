@@ -1,4 +1,5 @@
 import type { Catalog, CatalogQuest, CatalogTrader } from '../api/catalog'
+import { stepRef, type StepRef } from './steps'
 
 // ---- 필터 상태 (스펙 §3.3) ----
 export interface Chips {
@@ -300,12 +301,18 @@ export function branchIndex(quests: CatalogQuest[]): ReadonlyMap<string, BranchI
 export interface NameLookup {
   traderName(id: string): string
   questName(id: string): string | undefined
+  /** 스토리 챕터의 단계면 그 챕터와 번호 */
+  step?(id: string): StepRef | undefined
+  /** 게임이 이름 없이 숨겨 둔 퀘스트인가 (서버에 없는 퀘스트와 구분) */
+  isHidden?(id: string): boolean
 }
 
 export function makeLookup(catalog: Catalog): NameLookup {
   return {
     traderName: (id) => catalog.traders[id]?.name ?? id,
     questName: (id) => catalog.quests[id]?.name,
+    step: (id) => stepRef(catalog, id),
+    isHidden: (id) => catalog.hiddenQuests?.includes(id) === true,
   }
 }
 

@@ -14,16 +14,9 @@ public class MapIndexTests
         Assert.Equal("sandbox", index.FolderFor("sandbox_high"));
         Assert.Equal("factory4_day", index.FolderFor("factory4_day"));
         Assert.Equal("rezervbase", index.FolderFor("rezervbase"));
+        Assert.Equal("interchange", index.FolderFor("interchange"));
+        Assert.Equal("icebreaker", index.FolderFor("Icebreaker"));   // SPT 5.0 의 로케이션 Id 는 대문자로 시작한다
         Assert.Null(index.FolderFor("modmap"));
-    }
-
-    [Fact]
-    public void WithVariants_swaps_folder_of_active_variant_only()
-    {
-        var index = Real();
-        Assert.Equal("interchange-manimal", index.WithVariants(new Dictionary<string, string> { ["interchange"] = "manimal" }).FolderFor("interchange"));
-        Assert.Equal("interchange", index.WithVariants(new Dictionary<string, string> { ["interchange"] = "unknown" }).FolderFor("interchange"));
-        Assert.Same(index, index.WithVariants(new Dictionary<string, string>()));
     }
 
     [Fact]

@@ -3,7 +3,7 @@ import { getT } from '../i18n/index'
 import type { NameLookup } from '../wiki/derive'
 import type { CatalogQuest } from '../api/catalog'
 import type { QuestProgress } from '../api/progress'
-import { lockReasonText, requirementLines, statusLabel } from './format'
+import { lockReasonText, lockSummary, requirementLines, statusLabel } from './format'
 import { objectiveLines } from './parts'
 
 const ko = getT('kr')
@@ -27,9 +27,25 @@ describe('lockReasonText', () => {
       .toBe('Peacekeeper standing 0.40 needed (now 0.12)')
     expect(lockReasonText({ kind: 'faction', need: 'bear' }, lookup, en)).toBe('BEAR only')
   })
-  it('카탈로그에 없는 선행은 ID 그대로', () => {
-    expect(lockReasonText({ kind: 'quest', questId: 'zz', needStatuses: ['Fail'], currentStatus: 'Success' }, lookup, ko))
-      .toBe('zz: 실패 필요')
+  it('상인 등급 퀘스트 개수·상인과 대화·모르는 변수', () => {
+    expect(lockReasonText({ kind: 'questGroup', traderId: 'pk', tier: 3, need: 3, compare: '>=', current: 1 }, lookup, ko))
+      .toBe('Peacekeeper LL3 퀘스트 3개 완료 필요 (지금 1)')
+    expect(lockReasonText({ kind: 'traderTalk', traderId: 'pk' }, lookup, ko)).toBe('Peacekeeper에게 말 걸기 필요')
+    expect(lockReasonText({ kind: 'other', conditionType: 'GlobalVariableValue', text: '', targetName: null }, lookup, ko)).toBe('시작 방법 알 수 없음')
+  })
+  it('잠긴 상인·프레스티지', () => {
+    expect(lockReasonText({ kind: 'traderLocked', traderId: 'pk' }, lookup, ko)).toBe('Peacekeeper 해금 필요')
+    expect(lockReasonText({ kind: 'traderLocked', traderId: 'pk' }, lookup, en)).toBe('Unlock Peacekeeper first')
+    expect(lockReasonText({ kind: 'prestige', need: 1, compare: '==', current: 0 }, lookup, ko)).toBe('프레스티지 1 필요 (지금 0)')
+  })
+  it('카탈로그에 없는 선행(숨긴 내부 퀘스트 등)은 알 수 없는 퀘스트로', () => {
+    expect(lockReasonText({ kind: 'quest', questId: '69bbfae89ce356593c0e2f35', needStatuses: ['Fail'], currentStatus: 'Success' }, lookup, ko))
+      .toBe('알 수 없는 퀘스트 (69bbfae8): 실패 필요')
+  })
+  it('스토리 챕터의 단계를 기다리는 잠김 사유', () => {
+    const withStep: NameLookup = { ...lookup, step: () => ({ chapterId: 'tour', chapterName: '여정', number: 4 }) }
+    expect(lockReasonText({ kind: 'quest', questId: 's4', needStatuses: ['Success'], currentStatus: 'Locked' }, withStep, ko))
+      .toBe('여정 4단계: 완료 필요')
   })
 })
 
@@ -79,5 +95,30 @@ describe('requirementLines', () => {
       ['unmet', null],
     ])
     expect(lines[3].parts[0].text).toBe('BEAR 전용')
+  })
+})
+
+describe('lockSummary', () => {
+  it('첫 잠김 사유, 변수 조건을 막 채웠으면 조건 충족, 사유를 모르면 비운다', () => {
+    const q = quest({ requirements: [{ kind: 'questGroup', traderId: 'pk', tier: 1, value: 1, compare: '>=', quests: [] }] })
+    expect(lockSummary(q, qp('Locked', { lockReasons: [{ kind: 'level', need: 5, compare: '>=', current: 1 }] }), lookup, ko)).toBe('레벨 5 필요')
+    expect(lockSummary(q, qp('Locked'), lookup, ko)).toBe('시작 조건 충족')
+    expect(lockSummary(quest(), qp('Locked'), lookup, ko)).toBeNull()
+  })
+})
+
+describe('requirementLines — 상인 등급 퀘스트 개수', () => {
+  const q = quest({ requirements: [
+    { kind: 'traderLoyalty', traderId: 'pk', value: 3, compare: '>=' },
+    { kind: 'questGroup', traderId: 'pk', tier: 3, value: 3, compare: '>=', quests: [['q1'], ['q2', 'q3']] },
+  ] })
+  const reason = { kind: 'questGroup' as const, traderId: 'pk', tier: 3, need: 3, compare: '>=', current: 1 }
+  it('못 채웠으면 그 줄에만 미충족과 현재 개수', () => {
+    const lines = requirementLines(q, qp('Locked', { lockReasons: [reason] }), lookup, ko)
+    expect(lines.map((l) => [l.state, l.aside])).toEqual([[undefined, undefined], ['unmet', '지금 1']])
+  })
+  it('이미 끝낸 퀘스트는 끝난 목표처럼 표시, 같이 세는 퀘스트는 하나만 끝내도', () => {
+    const lines = requirementLines(q, qp('Locked', { lockReasons: [reason] }), lookup, ko, (id) => (id === 'q3' ? 'Success' : 'Started'))
+    expect(lines[1].sub?.lines.map((l) => l.state)).toEqual([undefined, 'done'])
   })
 })

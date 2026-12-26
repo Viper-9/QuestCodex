@@ -16,7 +16,7 @@ mods it simply shows you what those mods did.
 
 ## Requirements
 
-- SPT server `~4.1.6`
+- SPT server `~5.0.0`
 - The in-game hotkey comes from the client plugin in the same zip. Skip the `BepInEx` folder if you don't want it
 
 ## Installation
@@ -44,12 +44,8 @@ You can also reach it from the mod card on the SPT server web page (`https://127
 
 Press **`F4`** in game to open it in your default browser. You can change the key in the BepInEx config (F12).
 
-Install [WebOverlay](https://sp-mod.com/mod/2879/weboverlay) 1.11.0 or newer as well and it opens in a window over
-the game instead. This is optional, and exclusive fullscreen still uses the browser.
-
-- If you get a certificate warning the first time you open it after starting the game, choose **Advanced → Continue**.
-  It's the same warning you'd see in a browser.
-- Close the window with the hotkey or the ✕ on its title bar.
+Opening it in a window over the game with [WebOverlay](https://sp-mod.com/mod/2879/weboverlay) is turned off until
+WebOverlay supports SPT 5.0. For now it opens in the browser even if you have WebOverlay installed.
 
 ## Features
 

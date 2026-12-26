@@ -27,7 +27,9 @@ public sealed class RewardParser(
                 RewardType.TraderStanding => new TraderStandingReward(r.Target ?? "", r.Value ?? 0),
                 RewardType.Experience => new ExperienceReward(r.Value ?? 0),
                 RewardType.Skill => new SkillReward(r.Target ?? "", r.Value ?? 0),
-                RewardType.Achievement => new AchievementReward(r.Target ?? ""),
+                RewardType.Achievement => new AchievementReward(r.Target ?? "", locale.TryResolve($"{r.Target} name")),
+                RewardType.CustomizationDirect => new OtherReward(r.Type.Value.ToString(), locale.TryResolve($"{r.Target} Name")),
+                RewardType.TraderDialogueUnlock => new OtherReward(r.Type.Value.ToString(), locale.TryResolve($"{r.Target} Nickname")),
                 null => new OtherReward("unknown"),
                 _ => new OtherReward(r.Type.Value.ToString()),
             };

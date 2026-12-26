@@ -1,0 +1,24 @@
+# 5.0.0 바닐라 퀘스트(카탈로그에 보이는 것, 스토리 챕터 포함)가 쓰는데 5.0 전 맵 덤프(2026-12-25)에도 없는 존. 이유는 tools/zone-dump/dumps/README.md 의 "남은 존".
+1
+Check_cinema
+Enable_Panel_Switch_01
+Enable_Switch_Light_01
+Error_Button_01
+Infected_factory_visit_place
+Labs_transits
+Witness_1_2_visit
+bomb_has_been_planted
+bunker2
+code_use
+exstract_blood
+fire_enter
+first_domofon_interaction
+infected_bots_visit_place
+infected_labs_visit_place
+open_door
+terminal_and_survived
+terminal_didnt_escape
+terminal_fall_darkness
+terminal_for_hum
+terminal_not_read_card
+use_pump_station

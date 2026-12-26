@@ -13,7 +13,7 @@ nav_order: 2
 
 ## Requirements
 
-- SPT server `~4.1.6`
+- SPT server `~5.0.0`
 - The in-game hotkey comes from the client plugin in the same zip. Skip the `BepInEx` folder if you don't want it.
 
 ## Installation

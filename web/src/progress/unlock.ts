@@ -1,7 +1,7 @@
 import type { Catalog } from '../api/catalog'
 import type { ProfileProgress, QuestStatus } from '../api/progress'
 import { branchIndex, type BranchInfo } from '../wiki/derive'
-import { isClosed, OTHER_CATEGORY, questProgress, searchKey } from './derive'
+import { isClosed, isJustMet, OTHER_CATEGORY, questProgress, searchKey } from './derive'
 
 // 해금 경로(진행현황 2차, dev-docs/07-progress/unlock-planner.spec.md §1). 판매 해금·제작법 보상을 아이템별로 모아
 // "지금 프로필에서 어떤 퀘스트를 어떤 순서로 깨야 하나"를 계산한다. derive.ts 와 같이 인자만으로 계산하는 순수 함수.
@@ -20,6 +20,9 @@ export interface PathStep { questId: string; mode: 'complete' | 'start' | 'fail'
 export type BlockKind = 'failed' | 'faction' | 'branch' | 'unknownLock'
 export interface TraderReq { traderId: string; kind: 'loyalty' | 'standing'; value: number }
 
+/** 그 상인의 그 등급 퀘스트를 missing 개 더. 어느 퀘스트로 채울지는 유저가 고르므로 경로의 단계로 넣지 않는다 */
+export interface GroupReq { traderId: string; tier: number; missing: number }
+
 export interface SourcePlan {
   source: UnlockSource
   state: 'unlocked' | 'reachable' | 'blocked'
@@ -29,6 +32,7 @@ export interface SourcePlan {
   remaining: number
   maxLevel: number | null
   traderReqs: TraderReq[]
+  groupReqs: GroupReq[]
 }
 
 const FAILED = new Set<QuestStatus>(['Fail', 'MarkedAsFailed', 'Expired'])
@@ -40,7 +44,7 @@ export function sourcePath(
 ): SourcePlan {
   const statusOf = (id: string) => questProgress(progress, id).status
   const target = statusOf(source.questId)
-  const empty = { blockReason: null, steps: [], remaining: 0, maxLevel: null, traderReqs: [] }
+  const empty = { blockReason: null, steps: [], remaining: 0, maxLevel: null, traderReqs: [], groupReqs: [] }
   if (target === 'Success' || (source.phase === 'started' && UNLOCKED_ON_START.has(target))) return { source, state: 'unlocked', ...empty }
 
   const modes = new Map<string, PathStep['mode']>()
@@ -49,6 +53,7 @@ export function sourcePath(
   const block = (kind: BlockKind, questId: string) => { blockReason ??= { kind, questId } }
   let maxLevel: number | null = null
   const traders = new Map<string, TraderReq>()
+  const groups = new Map<string, GroupReq>()
 
   const visit = (id: string, mode: PathStep['mode']) => {
     const seen = modes.get(id)
@@ -62,8 +67,14 @@ export function sourcePath(
     const qp = questProgress(progress, id)
     if (mode !== 'fail' && FAILED.has(qp.status)) block('failed', id)
     if (q?.factionOnly && q.factionOnly !== progress.side?.toLowerCase()) block('faction', id)
-    if (qp.status === 'Locked' && qp.lockReasons.length === 0) block('unknownLock', id)
+    if (qp.status === 'Locked' && qp.lockReasons.length === 0 && !isJustMet(q, qp)) block('unknownLock', id)
     if (mode === 'fail' || !q) return
+    for (const r of qp.lockReasons) {
+      if (r.kind !== 'questGroup') continue
+      const key = `${r.traderId}|${r.tier}`
+      const missing = r.need - r.current
+      if ((groups.get(key)?.missing ?? 0) < missing) groups.set(key, { traderId: r.traderId, tier: r.tier, missing })
+    }
 
     for (const r of q.requirements) {
       // 레벨 1 은 누구나 충족 — 남기면 "최대 레벨 1 ✓" 이 붙는다(목업은 "레벨 제한 없음")
@@ -74,6 +85,8 @@ export function sourcePath(
         if ((traders.get(key)?.value ?? -Infinity) < r.value) traders.set(key, { traderId: r.traderId, kind, value: r.value })
       }
       if (r.kind !== 'quest') continue
+      // 카탈로그에 없는 선행(이름 없는 내부 퀘스트)은 진행 상태가 오지 않는다. 못 채웠으면 서버가 잠김 사유로 알려 준다.
+      if (!catalog.quests[r.questId] && !qp.lockReasons.some((l) => l.kind === 'quest' && l.questId === r.questId)) continue
       const cur = statusOf(r.questId)
       if (r.needStatuses.includes(cur)) continue
       // 이미 끝난 선행이 다른 결과를 요구 — 실패해 버렸으면 failed, 완료해 버렸으면 택일 분기(branch)
@@ -103,7 +116,8 @@ export function sourcePath(
     || a.depth - b.depth || traderName(a.questId).localeCompare(traderName(b.questId)) || nameOf(a.questId).localeCompare(nameOf(b.questId)))
 
   const traderReqs = [...traders.values()].sort((a, b) => a.traderId.localeCompare(b.traderId) || a.kind.localeCompare(b.kind))
-  return { source, state: blockReason ? 'blocked' : 'reachable', blockReason, steps, remaining: steps.length, maxLevel, traderReqs }
+  const groupReqs = [...groups.values()].sort((a, b) => a.traderId.localeCompare(b.traderId) || a.tier - b.tier)
+  return { source, state: blockReason ? 'blocked' : 'reachable', blockReason, steps, remaining: steps.length, maxLevel, traderReqs, groupReqs }
 }
 
 /** 지금 손댈 수 있는 단계(완료 가능·진행 중·수락 가능) */

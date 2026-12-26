@@ -22,8 +22,6 @@ interface RaidMapProps {
   mapExits: Record<string, MapExit[]> | undefined
   /** catalog.bosses — 서버 맵 키 → 보스 출현. 구버전 서버면 undefined */
   mapBosses: Record<string, MapBossSpawns> | undefined
-  /** catalog.mapVariants — 맵 교체 모드가 로드된 서버면 그 맵을 변형 지도로 그린다 */
-  mapVariants: Record<string, string> | undefined
   /** 강조할 퀘스트 번호 — 목록 줄과 지도 마커가 같은 값을 공유한다 */
   hot: number | null
   onHot(n: number | null): void
@@ -36,9 +34,9 @@ interface RaidMapProps {
  */
 const NO_BOSSES: TabBosses = { zones: [], unplaced: [] }
 
-export function RaidMap({ map, mapLabel, plan, lockedDoors, mapExits, mapBosses, mapVariants, hot, onHot }: RaidMapProps) {
+export function RaidMap({ map, mapLabel, plan, lockedDoors, mapExits, mapBosses, hot, onHot }: RaidMapProps) {
   const t = useT()
-  const index = useLoaded(() => loadMapIndex(mapVariants), [mapVariants])
+  const index = useLoaded(loadMapIndex, [])
   const [showDoors, setShowDoors] = usePersistedFlag('qc.map.showDoors', true)
   const [showExits, setShowExits] = usePersistedFlag('qc.map.showExits', true)
   const [showBosses, setShowBosses] = usePersistedFlag('qc.map.showBosses', true)

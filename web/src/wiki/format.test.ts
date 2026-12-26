@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { getT } from '../i18n/index'
 import type { NameLookup } from './derive'
 import type { LockedDoor } from '../api/catalog'
-import { doorLabel, formatDuration, formatInt, formatObjective, formatRequirement, formatReward, formatSigned, lineText, shortId } from './format'
+import { doorLabel, endingLabel, formatDuration, formatInt, formatObjective, formatRequirement, formatReward, formatSigned, lineText, shortId } from './format'
 
 const ko = getT('kr')
 const en = getT('en')
@@ -43,18 +43,50 @@ describe('formatRequirement (§4.1)', () => {
   it('quest availableAfterSec > 0 → (완료 후 H:MM 대기)', () => {
     expect(lineText(formatRequirement({ kind: 'quest', questId: 'debut', needStatuses: ['Success'], availableAfterSec: 5400, resolved: true }, lookup, ko))).toBe('Debut 완료 (완료 후 1:30 대기)')
   })
+  it('quest 1분 미만의 대기는 적지 않는다', () => {
+    expect(lineText(formatRequirement({ kind: 'quest', questId: 'debut', needStatuses: ['Started'], availableAfterSec: 15, resolved: true }, lookup, ko))).toBe('Debut 시작')
+  })
+  it('quest 게임이 숨긴 퀘스트는 ID 대신 그렇다고 적는다', () => {
+    const l = formatRequirement({ kind: 'quest', questId: 'h', needStatuses: ['Success'], availableAfterSec: 0, resolved: false }, { ...lookup, isHidden: (id) => id === 'h' }, ko)
+    expect(l).toEqual({ parts: [{ text: '게임에 표시되지 않는 퀘스트' }], tone: 'muted' })
+  })
   it('quest resolved:false → 알 수 없는 퀘스트 (id 앞 8자), warn, 링크 없음', () => {
     const l = formatRequirement({ kind: 'quest', questId: '5f2a91c0abcdef0123456789', needStatuses: ['Success'], availableAfterSec: 0, resolved: false }, lookup, ko)
     expect(lineText(l)).toBe('알 수 없는 퀘스트 (5f2a91c0)')
     expect(l.tone).toBe('warn')
     expect(l.parts[0].questId).toBeUndefined()
   })
+  it('스토리 챕터의 단계를 요구하면 챕터 이름과 번호, 챕터로 링크', () => {
+    const withStep: NameLookup = { ...lookup, step: (id) => (id === 's4' ? { chapterId: 'tour', chapterName: '여정', number: 4 } : undefined) }
+    const l = formatRequirement({ kind: 'quest', questId: 's4', needStatuses: ['Success'], availableAfterSec: 0, resolved: false }, withStep, ko)
+    expect(l.parts).toEqual([{ text: '여정 4단계', questId: 'tour' }, { text: ' 완료' }])
+    expect(l.tone).toBe('normal')
+  })
   it('quest resolved 인데 이름 조회 실패면 id 를 라벨로', () => {
     expect(lineText(formatRequirement({ kind: 'quest', questId: 'ghost', needStatuses: ['Success'], availableAfterSec: 0, resolved: true }, lookup, ko))).toBe('ghost 완료')
+  })
+  it('questGroup: 한 줄 문구 + 접어 둘 퀘스트 목록(이름순, 변수를 같이 쓰는 퀘스트는 "또는" 한 줄)', () => {
+    const l = formatRequirement({ kind: 'questGroup', traderId: 'prapor', tier: 3, value: 2, compare: '>=', quests: [['debut'], ['ghost', 'checking']] }, lookup, ko)
+    expect(lineText(l)).toBe('Prapor LL3 퀘스트 2개 이상 완료')
+    expect(l.sub?.label).toBe('해당 퀘스트 (2)')
+    expect(l.sub?.lines.map((x) => x.parts)).toEqual([
+      [{ text: 'Checking', questId: 'checking' }, { text: ' 또는 ' }, { text: 'ghost', questId: 'ghost' }],
+      [{ text: 'Debut', questId: 'debut' }],
+    ])
+  })
+  it('traderTalk / 켜는 곳을 모르는 변수', () => {
+    expect(lineText(formatRequirement({ kind: 'traderTalk', traderId: 'skier' }, lookup, ko))).toBe('Skier에게 말 걸기')
+    const unknown = formatRequirement({ kind: 'other', conditionType: 'GlobalVariableValue', text: '', targetName: null }, lookup, ko)
+    expect(lineText(unknown)).toBe('시작 방법 알 수 없음')
+    expect(unknown.tone).toBe('muted')
   })
   it('traderLoyalty / traderStanding', () => {
     expect(lineText(formatRequirement({ kind: 'traderLoyalty', traderId: 'prapor', value: 2, compare: '>=' }, lookup, ko))).toBe('Prapor 충성도 >= 2')
     expect(lineText(formatRequirement({ kind: 'traderStanding', traderId: 'skier', value: 0.5, compare: '>' }, lookup, ko))).toBe('Skier 평판 > 0.5')
+  })
+  it('prestige: 딱 그 단계면 숫자만, 아니면 비교 기호와 함께', () => {
+    expect(lineText(formatRequirement({ kind: 'prestige', value: 1, compare: '==' }, lookup, ko))).toBe('프레스티지 1')
+    expect(lineText(formatRequirement({ kind: 'prestige', value: 2, compare: '>=' }, lookup, ko))).toBe('프레스티지 >= 2')
   })
   it('other: text 있으면 text, 없으면 conditionType 회색', () => {
     expect(formatRequirement({ kind: 'other', conditionType: 'Skill', text: '근력 10', targetName: null }, lookup, ko)).toEqual({ parts: [{ text: '근력 10' }], tone: 'normal' })
@@ -87,6 +119,15 @@ describe('formatReward (§4.2)', () => {
     expect(lineText(formatReward({ kind: 'experience', value: 1800 }, lookup, en))).toBe('Experience 1,800')
     expect(lineText(formatReward({ kind: 'skill', skill: 'Endurance', value: 100 }, lookup, ko))).toBe('Endurance +100')
     expect(lineText(formatReward({ kind: 'achievement', achievementId: '6512…' }, lookup, ko))).toBe('업적: 6512…')
+    expect(lineText(formatReward({ kind: 'achievement', achievementId: '6512…', name: '길잡이' }, lookup, ko))).toBe('업적: 길잡이')
+  })
+  it('other: 아는 보상은 이름으로', () => {
+    expect(formatReward({ kind: 'other', rewardType: 'CustomizationDirect', name: 'Red paint' }, lookup, ko)).toEqual({ parts: [{ text: '은신처 꾸미기: Red paint' }], tone: 'normal' })
+    expect(lineText(formatReward({ kind: 'other', rewardType: 'TraderDialogueUnlock', name: '예거' }, lookup, ko))).toBe('대화 해금: 예거')
+    expect(lineText(formatReward({ kind: 'other', rewardType: 'Pockets', name: null }, lookup, ko))).toBe('주머니 확장')
+    expect(lineText(formatReward({ kind: 'other', rewardType: 'WebPromoCode', name: null }, lookup, ko))).toBe('프로모션 코드')
+    // 이름을 모르면 빈 칸을 남기지 않는다
+    expect(lineText(formatReward({ kind: 'other', rewardType: 'CustomizationDirect', name: null }, lookup, ko))).toBe('CustomizationDirect')
   })
   it('other: rewardType 회색', () => {
     expect(formatReward({ kind: 'other', rewardType: 'StashRows' }, lookup, ko)).toEqual({ parts: [{ text: 'StashRows' }], tone: 'muted' })
@@ -102,14 +143,15 @@ describe('formatObjective', () => {
     expect(formatObjective({ conditionId: 'c', conditionType: 'HandoverItem', text: '', targetName: '황금 아령', targetCount: 1, prep: null }, ko))
       .toEqual({ parts: [{ text: 'HandoverItem: 황금 아령 ×1' }], tone: 'normal' })
   })
-  it('택1 묶음을 합친 목표는 몇 개 중 하나인지 붙인다', () => {
-    const o = { conditionId: 'a', conditionType: 'PlaceBeacon', text: '연료 탱크에 마커 설치', targetName: null, targetCount: 1, prep: null, anyOf: ['a', 'b', 'c', 'd'] }
-    expect(lineText(formatObjective(o, ko))).toBe('연료 탱크에 마커 설치 ×1 (4개 중 하나)')
-    expect(lineText(formatObjective(o, en))).toBe('연료 탱크에 마커 설치 ×1 (any one of 4)')
-    expect(lineText(formatObjective({ ...o, anyOf: [] }, en))).toBe('연료 탱크에 마커 설치 ×1')
-  })
   it('text 비고 targetName 도 없으면 conditionType 만', () => {
     expect(formatObjective({ conditionId: 'c', conditionType: 'CounterCreator', text: '', targetName: null, targetCount: null, prep: null }, ko)).toEqual({ parts: [{ text: 'CounterCreator' }], tone: 'normal' })
+  })
+})
+
+describe('endingLabel', () => {
+  it('엔딩 이름은 번역, 모르는 엔딩은 원문', () => {
+    expect(endingLabel('EscapedFromTarkovForHumanity', ko)).toBe('엔딩 루트: 인류를 위하여')
+    expect(endingLabel('NewEnding', ko)).toBe('엔딩 루트: NewEnding')
   })
 })
 

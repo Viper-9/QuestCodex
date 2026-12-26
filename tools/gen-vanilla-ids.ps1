@@ -2,12 +2,12 @@
 .SYNOPSIS
   SPT_Data/database/templates/quests.json 의 키를 정렬해 server/Data/vanilla-quest-ids.json 으로 기록한다.
 .EXAMPLE
-  .\tools\gen-vanilla-ids.ps1 -SptVersion 4.1.5
-  .\tools\gen-vanilla-ids.ps1 -SptVersion 4.1.5 -SptDataDir "D:\SPT\SPT_Runtime\SPT_Data\database"
+  .\tools\gen-vanilla-ids.ps1 -SptVersion 5.0.0
+  .\tools\gen-vanilla-ids.ps1 -SptVersion 5.0.0 -SptDataDir "D:\SPT\SPT_Runtime\SPT_Data\database"
 #>
 param(
     [Parameter(Mandatory = $true)][string]$SptVersion,
-    [string]$SptDataDir = $(if ($env:QUESTCODEX_SPT_DATA) { $env:QUESTCODEX_SPT_DATA } else { "F:\SPT4.1.2\SPT_Runtime\SPT_Data\database" })
+    [string]$SptDataDir = $(if ($env:QUESTCODEX_SPT_DATA) { $env:QUESTCODEX_SPT_DATA } else { "F:\SPT5.0\SPT_Runtime\SPT_Data\database" })
 )
 
 $ErrorActionPreference = "Stop"

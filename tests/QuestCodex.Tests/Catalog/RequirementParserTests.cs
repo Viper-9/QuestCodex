@@ -136,6 +136,16 @@ public class RequirementParserTests
     }
 
     [Fact]
+    public void PrestigeLevel_is_parsed_with_its_compare_method()
+    {
+        var cond = LevelCond(Id(100), 2, "==");
+        cond.ConditionType = "PrestigeLevel";
+
+        Assert.Equal(new PrestigeRequirement(2, "=="),
+            RequirementParser.Parse(cond, Locale, Dict<SPTarkov.Server.Core.Models.Eft.Common.Tables.Quest>(), [], "q"));
+    }
+
+    [Fact]
     public void TargetOf_reads_item_or_first_list_entry()
     {
         var single = QuestCond(Id(1), Id(2));

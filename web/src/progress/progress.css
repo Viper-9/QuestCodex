@@ -112,6 +112,7 @@
 .qc-pline__after { color: var(--fg-3); font-size: 12px; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .qc-pline__obj { flex: 1; }
 .qc-lines li.is-done { color: var(--fg-3); text-decoration: line-through; }
+.qc-lines li.is-done .qc-link { text-decoration: line-through; } /* 버튼에는 줄의 취소선이 이어지지 않는다 */
 /* 현황 펼친 행(위키 QuestDetail 재사용): 목표 카운터·미충족 시작 조건 */
 .qc-pline > .qc-detail { margin: 8px 14px 12px; }
 .qc-lines__text { flex: 1; min-width: 0; }

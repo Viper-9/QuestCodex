@@ -21,7 +21,7 @@ public record ModMetadata : IModMetadata, IModBlazorMetadata
     public string Author { get; init; } = "Viper-9";
     public List<string>? Contributors { get; init; }
     public SemanticVersioning.Version Version { get; init; } = new(AssemblyVersion);
-    public SemanticVersioning.Range SptVersion { get; init; } = new("~4.1.2");
+    public SemanticVersioning.Range SptVersion { get; init; } = new("~5.0.0");
     public List<string>? Incompatibilities { get; init; }
     public Dictionary<string, SemanticVersioning.Range>? ModDependencies { get; init; }
     public string? Url { get; init; } = "https://github.com/Viper-9/QuestCodex";
