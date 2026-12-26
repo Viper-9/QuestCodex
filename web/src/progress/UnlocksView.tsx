@@ -4,8 +4,7 @@ import type { LockReason, ProfileProgress } from '../api/progress'
 import { cls } from '../cls'
 import { useT } from '../i18n/I18nContext'
 import { assignModColors, type NameLookup } from '../wiki/derive'
-import { formatInt, stepName } from '../wiki/format'
-import { stepRef } from '../wiki/steps'
+import { formatInt } from '../wiki/format'
 import { CategoryBar, countBy } from './CategoryBar'
 import { isJustMet, questProgress } from './derive'
 import { lockReasonText, statusLabel } from './format'
@@ -13,7 +12,7 @@ import { QuestLink } from './parts'
 import { filterUnlockRows, nextStep, UNLOCK_CHIPS, unlockCounts, unlockRows, type UnlockChip, type UnlockRow } from './unlock'
 import { UnlockDetail } from './UnlockDetail'
 import { UnlockPathDialog } from './UnlockPathDialog'
-import { blockText, sourceLabel } from './unlockText'
+import { blockText, questNameOf, sourceLabel } from './unlockText'
 
 interface UnlocksViewProps {
   catalog: Catalog
@@ -98,10 +97,9 @@ function LockText({ reason, catalog, lookup }: { reason: LockReason; catalog: Ca
   const t = useT()
   if (reason.kind === 'level') return <>{t('unlock.levelShort', { n: reason.need })}</>
   if (reason.kind !== 'quest') return <>{lockReasonText(reason, lookup, t)}</>
-  const step = stepRef(catalog, reason.questId)
   const quest = catalog.quests[reason.questId]
   const need = t('unlock.questNeed', { need: reason.needStatuses.map((s) => statusLabel(s, t)).join('/') })
-  return <>{step ? stepName(step, t) : quest ? <QuestLink quest={quest} /> : reason.questId}: {need}</>
+  return <>{quest ? <QuestLink quest={quest} /> : questNameOf(catalog, reason.questId, t)}: {need}</>
 }
 
 interface RowProps {

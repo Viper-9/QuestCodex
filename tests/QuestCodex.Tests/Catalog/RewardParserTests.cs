@@ -1,6 +1,7 @@
 using QuestCodex.Catalog;
 using QuestCodex.Catalog.Models;
 using QuestCodex.Catalog.Rewards;
+using SPTarkov.Server.Core.Models.Eft.Common.Tables;
 using SPTarkov.Server.Core.Models.Enums;
 using SPTarkov.Server.Core.Utils.Json;
 using static QuestCodex.Tests.Fixtures;
@@ -121,6 +122,17 @@ public class RewardParserTests
 
         Assert.Equal("길잡이", Assert.IsType<AchievementReward>(p.Parse(Reward(RewardType.Achievement, target: "ach-1"), [], "q")).Name);
         Assert.Null(Assert.IsType<AchievementReward>(p.Parse(Reward(RewardType.Achievement, target: "ach-2"), [], "q")).Name);
+    }
+
+    [Fact]
+    public void Other_rewards_carry_the_name_of_what_they_give()
+    {
+        var locale = new LocaleResolver(new Dictionary<string, string> { ["style-1 Name"] = "Red paint", ["trader-1 Nickname"] = "예거" }, new Dictionary<string, string>());
+        var p = new RewardParser(new ItemCategorizer(Dict<TemplateItem>()), locale, Dict<TemplateItem>());
+
+        Assert.Equal(new OtherReward("CustomizationDirect", "Red paint"), p.Parse(Reward(RewardType.CustomizationDirect, target: "style-1"), [], "q"));
+        Assert.Equal(new OtherReward("TraderDialogueUnlock", "예거"), p.Parse(Reward(RewardType.TraderDialogueUnlock, target: "trader-1"), [], "q"));
+        Assert.Equal(new OtherReward("Pockets"), p.Parse(Reward(RewardType.Pockets, target: "pockets"), [], "q"));
     }
 
     [Fact]

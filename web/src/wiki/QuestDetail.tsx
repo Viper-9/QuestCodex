@@ -5,7 +5,7 @@ import { useT } from '../i18n/I18nContext'
 import type { UiKey } from '../i18n/index'
 import { BranchWarning } from './BranchWarning'
 import type { BranchInfo, NameLookup } from './derive'
-import { endingLabel, formatInt, formatObjective, formatRequirement, formatReward, shortId, stepName } from './format'
+import { endingLabel, formatInt, formatObjective, formatRequirement, formatReward, missingQuestName, stepName } from './format'
 import { LineList, type ListLine } from './LineList'
 import { prepCount } from './prep'
 import { groupBySteps } from './steps'
@@ -196,7 +196,7 @@ function RelatedColumn({ labelKey, ids, quest, catalog, lookup, onJump, followup
         const target = catalog.quests[id]
         const step = lookup.step?.(id)
         if (step) return <button key={id} type="button" className="qc-link" onClick={() => onJump(step.chapterId)}>{stepName(step, t)}</button>
-        if (!target) return <span key={id} className="qc-warn">{t('fmt.unknownQuest', { id: shortId(id) })}</span>
+        if (!target) return <span key={id} className={lookup.isHidden?.(id) ? 'qc-muted' : 'qc-warn'}>{missingQuestName(id, lookup, t)}</span>
         return (
           <button key={id} type="button" className="qc-link" onClick={() => onJump(id)}>
             {target.name}

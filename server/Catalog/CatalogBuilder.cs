@@ -99,7 +99,20 @@ public static class CatalogBuilder
         var lootSources = BuildLootSources(quests, input.LootSources, rewardParser.NameOf);
 
         return new Models.Catalog(input.SptVersion, input.ModVersion, now, input.Lang, traders, quests, rewardIndex, warnings, itemCategories, itemCategoryOf, lockedDoors,
-            exits, lootSources, BossSpawnBuilder.Build(input.LocationBosses)) { HiddenQuestIds = hidden };
+            exits, lootSources, BossSpawnBuilder.Build(input.LocationBosses)) 
+        {
+            HiddenQuestIds = hidden,
+            HiddenQuests = HiddenReferences(quests, hidden),
+        };
+    }
+
+    /// <summary>Catalog.HiddenQuests. 목표가 보이는 챕터 단계는 챕터 이름과 번호로 부를 수 있어 뺀다.</summary>
+    private static List<string> HiddenReferences(SortedDictionary<string, CatalogQuest> quests, HashSet<string> hidden)
+    {
+        var shownSteps = quests.Values.SelectMany(q => q.Objectives).Select(o => o.Step?.QuestId).OfType<string>().ToHashSet(StringComparer.Ordinal);
+        return quests.Values.SelectMany(q => q.Prerequisites.Concat(q.FailsWhen.Select(f => f.QuestId)))
+            .Where(id => hidden.Contains(id) && !shownSteps.Contains(id))
+            .Distinct().Order(StringComparer.Ordinal).ToList();
     }
 
     /// <summary>
@@ -471,7 +484,8 @@ public static class CatalogBuilder
     private static List<CatalogReward> ParseRewards(Quest quest, string phase, RewardParser parser, List<CatalogWarning> warnings, string questId)
     {
         if (quest.Rewards is null || !quest.Rewards.TryGetValue(phase, out var list) || list is null) return [];
-        return list.Select(r => parser.Parse(r, warnings, questId)).ToList();
+        // 내부 변수를 켜는 GlobalVariable, 알림 창을 띄우는 NotificationPopup 은 유저가 받는 것이 없다.
+        return list.Where(r => r.Type is not (RewardType.GlobalVariable or RewardType.NotificationPopup)).Select(r => parser.Parse(r, warnings, questId)).ToList();
     }
 
     private static void LinkUnlocksAndTags(SortedDictionary<string, CatalogQuest> quests)

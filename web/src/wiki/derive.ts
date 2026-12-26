@@ -303,6 +303,8 @@ export interface NameLookup {
   questName(id: string): string | undefined
   /** 스토리 챕터의 단계면 그 챕터와 번호 */
   step?(id: string): StepRef | undefined
+  /** 게임이 이름 없이 숨겨 둔 퀘스트인가 (서버에 없는 퀘스트와 구분) */
+  isHidden?(id: string): boolean
 }
 
 export function makeLookup(catalog: Catalog): NameLookup {
@@ -310,6 +312,7 @@ export function makeLookup(catalog: Catalog): NameLookup {
     traderName: (id) => catalog.traders[id]?.name ?? id,
     questName: (id) => catalog.quests[id]?.name,
     step: (id) => stepRef(catalog, id),
+    isHidden: (id) => catalog.hiddenQuests?.includes(id) === true,
   }
 }
 

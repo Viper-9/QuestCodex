@@ -197,7 +197,8 @@ export type Reward =
   | { kind: 'skill'; skill: string; value: number }
   /** name 이 없으면(로케일에 없음, 필드가 생기기 전 서버) ID 를 보인다 */
   | { kind: 'achievement'; achievementId: string; name?: string | null }
-  | { kind: 'other'; rewardType: string }
+  /** name 은 주는 것의 이름(은신처 꾸미기, 대화가 열리는 상인). 모르면 null */
+  | { kind: 'other'; rewardType: string; name?: string | null }
 
 /** 대상 퀘스트가 statuses 중 하나가 되면 이 퀘스트는 실패한다 (conditions.Fail 의 Quest 조건 = 배타 분기) */
 export interface FailTrigger {
@@ -268,6 +269,8 @@ export interface Catalog {
   exits?: Record<string, MapExit[]>
   /** 서버 맵 키 → 바닐라 보스 출현 구역·확률. 구버전 서버면 undefined. */
   bosses?: Record<string, MapBossSpawns>
+  /** 보이는 퀘스트의 조건이 가리키는, 게임이 이름 없이 숨겨 둔 퀘스트 */
+  hiddenQuests?: string[]
   /** 아이템 tpl → 주로 나오는 곳(Collector 제출 아이템만). 구버전 서버면 undefined. */
   lootSources?: Record<string, LootSource>
 }

@@ -26,6 +26,7 @@ describe('unlockText', () => {
 
   it('막힌 사유 — 카탈로그에 없는 퀘스트는 "알 수 없는 퀘스트"', () => {
     expect(blockText({ kind: 'failed', questId: 'q1' }, catalog, en)).toBe('A quest on the path has failed: Mentor')
+    expect(blockText({ kind: 'unknownLock', questId: 'h' }, { ...catalog, hiddenQuests: ['h'] }, ko)).toBe('열 수 없는 퀘스트(이벤트 등)를 거침: 게임에 표시되지 않는 퀘스트')
     expect(blockText({ kind: 'unknownLock', questId: 'zzz' }, catalog, ko)).toBe('열 수 없는 퀘스트(이벤트 등)를 거침: 알 수 없는 퀘스트')
   })
 

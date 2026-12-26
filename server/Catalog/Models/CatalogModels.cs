@@ -229,6 +229,12 @@ public sealed record Catalog(
     /// <summary>카탈로그에서 뺀 이름 없는 바닐라 내부 퀘스트. 진행 상태가 프로필의 이런 퀘스트를 고아로 경고하지 않게 한다.</summary>
     [System.Text.Json.Serialization.JsonIgnore]
     public IReadOnlySet<string> HiddenQuestIds { get; init; } = new HashSet<string>();
+
+    /// <summary>
+    /// 보이는 퀘스트의 조건이 가리키는 숨긴 퀘스트. 화면이 서버에 없는 퀘스트와 구분하는 데 쓴다.
+    /// 목표가 보이는 챕터 단계는 Objective.Step 으로 알 수 있어 넣지 않는다.
+    /// </summary>
+    public IReadOnlyList<string> HiddenQuests { get; init; } = [];
 }
 
 /// <summary>Containers = 하나 열었을 때 들어 있을 확률 높은 순, Bots = 봇 묶음 키(scav·pmc·boss·raider·cultist·other).</summary>

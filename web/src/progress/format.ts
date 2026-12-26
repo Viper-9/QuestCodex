@@ -2,7 +2,7 @@ import type { CatalogQuest, Requirement } from '../api/catalog'
 import type { LockReason, QuestProgress, QuestStatus } from '../api/progress'
 import type { T, UiKey } from '../i18n/index'
 import type { NameLookup } from '../wiki/derive'
-import { formatInt, formatRequirement, otherConditionText, shortId, stepName } from '../wiki/format'
+import { formatInt, formatRequirement, missingQuestName, otherConditionText, stepName } from '../wiki/format'
 import type { ListLine } from '../wiki/LineList'
 import { isJustMet } from './derive'
 
@@ -40,7 +40,7 @@ export function lockReasonText(r: LockReason, lookup: NameLookup, t: T): string 
     case 'quest': {
       const step = lookup.step?.(r.questId)
       return t('lock.quest', {
-        quest: step ? stepName(step, t) : lookup.questName(r.questId) ?? t('fmt.unknownQuest', { id: shortId(r.questId) }),
+        quest: step ? stepName(step, t) : lookup.questName(r.questId) ?? missingQuestName(r.questId, lookup, t),
         need: r.needStatuses.map((s) => statusLabel(s, t)).join('/'),
       })
     }

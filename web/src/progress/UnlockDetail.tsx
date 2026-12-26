@@ -96,7 +96,7 @@ function PlanCard({ plan, catalog, progress, lookup, modColors, onShowPath }: Ca
   const stepLine = (s: PathStep, label?: string, extra?: number) => (
     <>
       <span className="qc-usteps__name">
-        {label ?? (catalog.quests[s.questId] ? <QuestLink quest={catalog.quests[s.questId]} /> : t('unlock.unknownQuest'))}
+        {label ?? (catalog.quests[s.questId] ? <QuestLink quest={catalog.quests[s.questId]} /> : questNameOf(catalog, s.questId, t))}
         {extra !== undefined && <span className="qc-usteps__cnt">{t('unlock.count', { n: extra })}</span>}
         {s.failsOnComplete.length > 0 && (
           <span className="qc-warn"> {t('unlock.step.fails', { quests: s.failsOnComplete.map((id) => questNameOf(catalog, id, t)).join(', ') })}</span>

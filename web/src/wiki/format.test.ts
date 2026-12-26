@@ -43,6 +43,13 @@ describe('formatRequirement (§4.1)', () => {
   it('quest availableAfterSec > 0 → (완료 후 H:MM 대기)', () => {
     expect(lineText(formatRequirement({ kind: 'quest', questId: 'debut', needStatuses: ['Success'], availableAfterSec: 5400, resolved: true }, lookup, ko))).toBe('Debut 완료 (완료 후 1:30 대기)')
   })
+  it('quest 1분 미만의 대기는 적지 않는다', () => {
+    expect(lineText(formatRequirement({ kind: 'quest', questId: 'debut', needStatuses: ['Started'], availableAfterSec: 15, resolved: true }, lookup, ko))).toBe('Debut 시작')
+  })
+  it('quest 게임이 숨긴 퀘스트는 ID 대신 그렇다고 적는다', () => {
+    const l = formatRequirement({ kind: 'quest', questId: 'h', needStatuses: ['Success'], availableAfterSec: 0, resolved: false }, { ...lookup, isHidden: (id) => id === 'h' }, ko)
+    expect(l).toEqual({ parts: [{ text: '게임에 표시되지 않는 퀘스트' }], tone: 'muted' })
+  })
   it('quest resolved:false → 알 수 없는 퀘스트 (id 앞 8자), warn, 링크 없음', () => {
     const l = formatRequirement({ kind: 'quest', questId: '5f2a91c0abcdef0123456789', needStatuses: ['Success'], availableAfterSec: 0, resolved: false }, lookup, ko)
     expect(lineText(l)).toBe('알 수 없는 퀘스트 (5f2a91c0)')
@@ -113,6 +120,14 @@ describe('formatReward (§4.2)', () => {
     expect(lineText(formatReward({ kind: 'skill', skill: 'Endurance', value: 100 }, lookup, ko))).toBe('Endurance +100')
     expect(lineText(formatReward({ kind: 'achievement', achievementId: '6512…' }, lookup, ko))).toBe('업적: 6512…')
     expect(lineText(formatReward({ kind: 'achievement', achievementId: '6512…', name: '길잡이' }, lookup, ko))).toBe('업적: 길잡이')
+  })
+  it('other: 아는 보상은 이름으로', () => {
+    expect(formatReward({ kind: 'other', rewardType: 'CustomizationDirect', name: 'Red paint' }, lookup, ko)).toEqual({ parts: [{ text: '은신처 꾸미기: Red paint' }], tone: 'normal' })
+    expect(lineText(formatReward({ kind: 'other', rewardType: 'TraderDialogueUnlock', name: '예거' }, lookup, ko))).toBe('대화 해금: 예거')
+    expect(lineText(formatReward({ kind: 'other', rewardType: 'Pockets', name: null }, lookup, ko))).toBe('주머니 확장')
+    expect(lineText(formatReward({ kind: 'other', rewardType: 'WebPromoCode', name: null }, lookup, ko))).toBe('프로모션 코드')
+    // 이름을 모르면 빈 칸을 남기지 않는다
+    expect(lineText(formatReward({ kind: 'other', rewardType: 'CustomizationDirect', name: null }, lookup, ko))).toBe('CustomizationDirect')
   })
   it('other: rewardType 회색', () => {
     expect(formatReward({ kind: 'other', rewardType: 'StashRows' }, lookup, ko)).toEqual({ parts: [{ text: 'StashRows' }], tone: 'muted' })

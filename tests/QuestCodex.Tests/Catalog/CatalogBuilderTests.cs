@@ -456,6 +456,23 @@ public class CatalogBuilderTests
         Assert.Equal([new CatalogItemCategory(ammo, null), new CatalogItemCategory(gear, null)], cat.ItemCategories);
     }
 
+    /// <summary>내부 변수를 켜거나 알림 창을 띄우는 보상은 유저가 받는 것이 없다.</summary>
+    [Fact]
+    public void Rewards_that_give_nothing_are_left_out()
+    {
+        var quest = Quest(Id(10), rewards: new()
+        {
+            ["Started"] = [Reward(RewardType.GlobalVariable, value: 1, target: Id(9).ToString())],
+            ["Success"] = [Reward(RewardType.GlobalVariable, value: 1), Reward(RewardType.NotificationPopup), Reward(RewardType.Experience, value: 100)],
+            ["Fail"] = [],
+        });
+
+        var rewards = CatalogBuilder.Build(Input([quest]), DateTimeOffset.UnixEpoch).Quests[Id(10)].Rewards;
+
+        Assert.Empty(rewards.Started);
+        Assert.Equal(new ExperienceReward(100), Assert.Single(rewards.Success));
+    }
+
     [Fact]
     public void Rewards_are_split_by_phase_and_indexed_by_success_only()
     {

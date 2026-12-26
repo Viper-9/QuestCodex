@@ -26,7 +26,7 @@ export function sourceLabel(s: UnlockSource, lookup: NameLookup, t: T): string {
 /** 스토리 챕터의 단계는 "여정 4단계", 카탈로그에 없는 퀘스트(요구 조건이 가리키는 삭제된 퀘스트 등)는 "알 수 없는 퀘스트" */
 export function questNameOf(catalog: Catalog, id: string, t: T): string {
   const step = stepRef(catalog, id)
-  return step ? stepName(step, t) : catalog.quests[id]?.name ?? t('unlock.unknownQuest')
+  return step ? stepName(step, t) : catalog.quests[id]?.name ?? t(catalog.hiddenQuests?.includes(id) ? 'fmt.hiddenQuest' : 'unlock.unknownQuest')
 }
 
 export function blockText(r: NonNullable<SourcePlan['blockReason']>, catalog: Catalog, t: T): string {

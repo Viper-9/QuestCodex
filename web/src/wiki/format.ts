@@ -76,6 +76,11 @@ export function stepName(s: StepRef, t: T): string {
   return t('fmt.chapterStep', { chapter: s.chapterName, n: s.number })
 }
 
+/** 카탈로그에 없는 퀘스트 자리에 쓸 말 */
+export function missingQuestName(id: string, lookup: NameLookup, t: T): string {
+  return lookup.isHidden?.(id) ? t('fmt.hiddenQuest') : t('fmt.unknownQuest', { id: shortId(id) })
+}
+
 export function formatRequirement(r: Requirement, lookup: NameLookup, t: T): FormattedLine {
   switch (r.kind) {
     case 'level':
@@ -84,12 +89,12 @@ export function formatRequirement(r: Requirement, lookup: NameLookup, t: T): For
       return plain(t('fmt.prestige', { value: r.compare === '==' ? r.value : `${r.compare} ${r.value}` }))
     case 'quest': {
       const step = lookup.step?.(r.questId)
-      if (!step && !r.resolved) return plain(t('fmt.unknownQuest', { id: shortId(r.questId) }), 'warn')
+      if (!step && !r.resolved) return plain(missingQuestName(r.questId, lookup, t), lookup.isHidden?.(r.questId) ? 'muted' : 'warn')
       const parts: TextPart[] = [
         step ? { text: stepName(step, t), questId: step.chapterId } : { text: lookup.questName(r.questId) ?? r.questId, questId: r.questId },
         { text: ` ${statusLabel(r.needStatuses, t)}` },
       ]
-      if (r.availableAfterSec > 0) parts.push({ text: t('fmt.questWait', { duration: formatDuration(r.availableAfterSec) }) })
+      if (r.availableAfterSec >= 60) parts.push({ text: t('fmt.questWait', { duration: formatDuration(r.availableAfterSec) }) })
       return { parts, tone: 'normal' }
     }
     case 'traderLoyalty':
@@ -152,8 +157,18 @@ export function formatReward(r: Reward, lookup: NameLookup, t: T): FormattedLine
     case 'achievement':
       return plain(t('fmt.achievement', { name: r.name ?? r.achievementId }))
     case 'other':
-      return plain(r.rewardType, 'muted')
+      return otherReward(r.rewardType, r.name ?? null, t)
   }
+}
+
+const NAMED_REWARDS: Partial<Record<string, UiKey>> = { CustomizationDirect: 'fmt.customization', TraderDialogueUnlock: 'fmt.dialogueUnlock' }
+const PLAIN_REWARDS: Partial<Record<string, UiKey>> = { Pockets: 'fmt.pockets', WebPromoCode: 'fmt.promoCode' }
+
+function otherReward(type: string, name: string | null, t: T): FormattedLine {
+  const named = NAMED_REWARDS[type]
+  if (named && name !== null) return plain(t(named, { name }))
+  const key = PLAIN_REWARDS[type]
+  return key ? plain(t(key)) : plain(type, 'muted')
 }
 
 export function formatObjective(o: Objective, t: T): FormattedLine {

@@ -33,4 +33,5 @@ public sealed record SkillReward(string Skill, double Value) : CatalogReward;
 /// <summary>Name 은 로케일의 업적 이름. 없으면 null 이고 화면은 ID 를 쓴다.</summary>
 public sealed record AchievementReward(string AchievementId, string? Name = null) : CatalogReward;
 
-public sealed record OtherReward(string RewardType) : CatalogReward;
+/// <summary>Name 은 주는 것의 이름(은신처 꾸미기 이름, 대화가 열리는 상인). 모르면 null.</summary>
+public sealed record OtherReward(string RewardType, string? Name = null) : CatalogReward;

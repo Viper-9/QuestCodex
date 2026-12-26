@@ -71,6 +71,16 @@ public class VanillaSmokeTests
         Assert.All(catalog.Traders.Values, t => Assert.True(t.IsVanilla, $"{t.Id} {t.Name} counted as a mod trader"));
         Assert.Contains(catalog.RewardIndex["weapon"], _ => true);
 
+        var others = catalog.Quests.Values.SelectMany(q => q.Rewards.Started.Concat(q.Rewards.Success).Concat(q.Rewards.Fail)).OfType<OtherReward>().ToList();
+
+        // 챕터 단계가 아니면서 보이는 퀘스트가 요구하는 숨긴 퀘스트
+        Assert.Equal(["689610e431dc963a7205a121", "68973efb9e616ec3130d2c69", "69fe13048588099d740c1a7d", "6a11ba5a87da0c62ff0778ea"], catalog.HiddenQuests);
+
+        // 화면이 문구를 가진 보상 유형만 남는다(web wiki/format.ts otherReward)
+        Assert.Equal(["CustomizationDirect", "Pockets", "TraderDialogueUnlock", "WebPromoCode"],
+            others.Select(r => r.RewardType).Distinct().Order(StringComparer.Ordinal));
+        Assert.All(others.Where(r => r.RewardType is "CustomizationDirect" or "TraderDialogueUnlock"), r => Assert.NotNull(r.Name));
+
         // 준비물: 퍼니셔 파트 4 는 저격소총 2정과 등대 제한을, Stirrup 은 권총 29정 목록을 가진다
         var punisher4 = catalog.Quests["59ca264786f77445a80ed044"];
         Assert.Equal("Lighthouse", punisher4.Location);

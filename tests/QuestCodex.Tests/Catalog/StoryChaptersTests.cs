@@ -20,12 +20,13 @@ public class StoryChaptersTests
         var step3 = Quest(Id(3), finish: [FinishCond(Id(31))]);
         var step4 = Quest(Id(4), StoryTrader, finish: [FinishCond(Id(41))]);
         step4.Localization = new() { ["en"] = new() { [$"{Id(4)} name"] = "Named step", [Id(41).ToString()] = "Unlock the case" } };
-        var next = Quest(Id(5), start: [QuestCond(Id(51), Id(4))]);
+        var next = Quest(Id(5), start: [QuestCond(Id(51), Id(4)), QuestCond(Id(52), Id(3)), QuestCond(Id(53), Id(6)), QuestCond(Id(54), Id(9))]);
+        var unnamed = Quest(Id(6));
         var en = new Dictionary<string, string>
         {
             [$"{Id(1)} name"] = "Tour", [$"{Id(5)} name"] = "Fog of War", ["ECharacterSelectionSeasonStat/StoryChapters"] = "Story Chapters",
         };
-        var quests = new[] { chapter, step2, step3, step4, next };
+        var quests = new[] { chapter, step2, step3, step4, next, unnamed };
         return CatalogBuilder.Build(new CatalogInput("kr", "5.0.0", "t", quests.ToDictionary(q => q.Id),
             new Dictionary<MongoId, TraderBase> { [Prapor] = Trader(Prapor, "Prapor"), [StoryTrader] = Trader(StoryTrader, "trader_player") },
             new Dictionary<MongoId, TemplateItem>(), new Dictionary<string, string>(), en,
@@ -50,9 +51,14 @@ public class StoryChaptersTests
     public void Steps_are_hidden_even_when_they_have_a_name()
     {
         Assert.Equal([Id(1).ToString(), Id(5).ToString()], Cat.Quests.Keys);
-        Assert.Equal(new HashSet<string> { Id(2), Id(3), Id(4) }, Cat.HiddenQuestIds);
-        Assert.False(Assert.IsType<QuestRequirement>(Assert.Single(Cat.Quests[Id(5)].Requirements)).Resolved);
+        Assert.Equal(new HashSet<string> { Id(2), Id(3), Id(4), Id(6) }, Cat.HiddenQuestIds);
+        Assert.All(Cat.Quests[Id(5)].Requirements, r => Assert.False(Assert.IsType<QuestRequirement>(r).Resolved));
     }
+
+    /// <summary>번호가 있는 단계(4)는 목표에서 알 수 있고, DB 에 없는 퀘스트(9)는 숨긴 것이 아니다.</summary>
+    [Fact]
+    public void Hidden_quests_a_shown_quest_points_to_are_listed()
+        => Assert.Equal([Id(3), Id(6)], Cat.HiddenQuests);
 
     [Fact]
     public void Objectives_without_a_text_do_not_warn()

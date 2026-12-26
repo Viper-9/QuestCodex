@@ -103,7 +103,7 @@ export function UnlockPathDialog({ row, plan, catalog, progress, lookup, onClose
                             return (
                               <button key={s.questId} type="button" aria-pressed={s.questId === focusId} onClick={() => toggleFocus(s.questId)}
                                 className={cls('qc-utier__q', s.questId === focusId && 'is-focus')}>
-                                <span className="qc-utier__name">{q ? q.name : t('unlock.unknownQuest')}</span>
+                                <span className="qc-utier__name">{questNameOf(catalog, s.questId, t)}</span>
                                 {lv !== null && lv > 1 && <span className={cls('qc-utier__lv', lv > progress.level && 'qc-warn')}>{t('unlock.lv', { n: lv })}</span>}
                                 {s.failsOnComplete.length > 0 && <span className="qc-warn" title={t('unlock.step.fails', {
                                   quests: s.failsOnComplete.map((id) => questNameOf(catalog, id, t)).join(', '),
