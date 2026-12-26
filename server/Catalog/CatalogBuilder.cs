@@ -1,3 +1,5 @@
+using System.Globalization;
+using System.Text.RegularExpressions;
 using QuestCodex.Catalog.Locations;
 using QuestCodex.Catalog.Models;
 using QuestCodex.Catalog.Prep;
@@ -268,7 +270,8 @@ public static class CatalogBuilder
         // 템플릿의 name/description 필드가 로케일 키다(게임 클라이언트와 같은 규칙). 바닐라는 "<id> name" 이라 같지만
         // Painter 모드는 "painter_1 name" 처럼 자기 키를 쓴다. 로케일 어디에도 없으면 모드가 적어 둔 QuestName, 그다음 ID.
         var name = locale.Resolve([quest.Name, $"{questId} name"], NonBlank(LegacyQuestName(quest)) ?? questId, out var nameFellBack);
-        var description = locale.Resolve([quest.Description, $"{questId} description"], questId, out var descFellBack);
+        // 설명은 없으면 빈 문자열 — 스토리 챕터 10개는 게임 로케일에 설명이 없다. 화면은 설명 버튼을 끈다.
+        var description = locale.Resolve([quest.Description, $"{questId} description"], "", out var descFellBack);
         if (nameFellBack || descFellBack)
         {
             warnings.Add(new CatalogWarning(questId, WarningCodes.MissingLocale, $"name/description missing in '{input.Lang}'"));
@@ -301,7 +304,7 @@ public static class CatalogBuilder
             var questMap = locationResolver.QuestMap(location);
             var enemyNames = new EnemyNames(texts, input.Lang);
             return conditions
-                .Select(c => BuildObjective(c, texts, warnings, questId) with
+                .Select(c => BuildObjective(c, input.StartVariables, texts, warnings, questId) with
                 {
                     Prep = prepParser.Parse(c),
                     Locations = locationResolver.Resolve(c, questMap, warnings, questId),
@@ -314,7 +317,8 @@ public static class CatalogBuilder
         var finish = quest.Conditions.AvailableForFinish ?? [];
         var objectives = input.StoryChapterIds?.Contains(questId) == true
             ? ChapterObjectives(finish, input, locale, ObjectivesOf)
-            : ObjectivesOf(finish, quest.Location, locale);
+            // 문구 없는 내부 변수는 게임에도 안 보이는 계산용 목표다
+            : ObjectivesOf(finish.Where(c => c.ConditionType != StartVariables.ConditionType || locale.TryResolve(c.Id.ToString()) is not null), quest.Location, locale);
 
         var rewards = new QuestRewards(
             ParseRewards(quest, "Started", rewardParser, warnings, questId),
@@ -372,7 +376,10 @@ public static class CatalogBuilder
             var texts = locale.ForQuest(step.Localization, input.Lang, FallbackLang);
             var shown = (step.Conditions.AvailableForFinish ?? []).Where(c => texts.TryResolve(c.Id.ToString()) is not null).ToList();
             if (shown.Count == 0) continue;
-            var info = new ObjectiveStep(step.Id.ToString(), ++number, LocationKeyOf(step.Location, input.LocationKeys));
+            var info = new ObjectiveStep(step.Id.ToString(), ++number, LocationKeyOf(step.Location, input.LocationKeys))
+            {
+                Ending = StoryChapters.EndingRouteStarts.GetValueOrDefault(step.Id.ToString()),
+            };
             objectives.AddRange(objectivesOf(shown, step.Location, texts).Select(o => o with { Step = info }));
         }
 
@@ -383,16 +390,31 @@ public static class CatalogBuilder
     /// 조건 로케일이 없으면 Text 를 비우고 대상 아이템 이름만 실어 보낸다. 표시 문구 조립은 프론트(i18n) 몫이라
     /// 여기서 ConditionType 을 Text 에 넣지 않는다. 모드가 조건만 추가하고 로케일을 빼먹는 경우를 잡아낸다.
     /// </summary>
-    private static Objective BuildObjective(QuestCondition c, LocaleResolver locale, List<CatalogWarning> warnings, string questId)
+    private static Objective BuildObjective(QuestCondition c, StartVariables? variables, LocaleResolver locale, List<CatalogWarning> warnings, string questId)
     {
         var condId = c.Id.ToString();
         var text = locale.TryResolve(condId);
-        if (text is not null) return new Objective(condId, c.ConditionType, text, c.Value, null);
+        var count = variables?.IsSetByTalk(c) == true || IsLevelInText(c, text) ? null : c.Value;
+        if (text is not null) return new Objective(condId, c.ConditionType, text, count, null);
 
         warnings.Add(new CatalogWarning(questId, WarningCodes.MissingLocale, $"condition {condId} ({c.ConditionType}) has no locale"));
         var tpl = RequirementParser.TargetOf(c);
         var targetName = tpl is null ? null : locale.TryResolve($"{tpl} Name");
-        return new Objective(condId, c.ConditionType, "", c.Value, targetName);
+        return new Objective(condId, c.ConditionType, "", count, targetName);
+    }
+
+    private static readonly HashSet<string> LevelConditions = new(StringComparer.Ordinal) { "HideoutArea", "TraderLoyalty", "TraderStanding", "Skill" };
+
+    /// <summary>
+    /// 값이 횟수가 아니라 도달할 레벨·평판이고, 문장만으로 알 수 있는가(같은 수가 있거나, 0 이거나, 시설을 짓는 1레벨).
+    /// "[주의력] 스킬 레벨 올리기" 처럼 문장에 수가 없으면 값이 유일한 정보라 남긴다.
+    /// </summary>
+    private static bool IsLevelInText(QuestCondition c, string? text)
+    {
+        if (c.Value is not { } value || text is null || !LevelConditions.Contains(c.ConditionType)) return false;
+        if (value == 0 || (value == 1 && c.ConditionType == "HideoutArea")) return true;
+        var number = Regex.Escape(value.ToString("0.###", CultureInfo.InvariantCulture));
+        return Regex.IsMatch(text, $@"(?<![\d.]){number}(\.0+)?(?!\.?\d)");
     }
 
     /// <summary>게임은 CompleteCondition 의 대상 조건이 끝나기 전까지 이 목표를 임무 탭에 보이지 않는다.</summary>

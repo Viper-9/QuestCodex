@@ -52,8 +52,28 @@ public class CatalogBuilderTests
 
         var cq = cat.Quests[Id(1)];
         Assert.Equal("EN name", cq.Name);
-        Assert.Equal(Id(1).ToString(), cq.Description); // 어디에도 없음 → 원문
+        Assert.Equal("", cq.Description);   // 어디에도 없음(스토리 챕터) → 프론트가 "설명 없음"
         Assert.Single(cat.Warnings, w => w.Code == WarningCodes.MissingLocale && w.QuestId == Id(1).ToString());
+    }
+
+    /// <summary>레벨·평판 목표의 값은 횟수가 아니다. 문장이 이미 말하면 비우고, 문장에 숫자가 없으면 유일한 정보라 남긴다.</summary>
+    [Theory]
+    [InlineData("HideoutArea", "정보 수집 시설을 3레벨로 업그레이드하기", 3, null)]
+    [InlineData("HideoutArea", "정보 수집 시설 건설하기", 1, null)]
+    [InlineData("TraderStanding", "Reach 4.0 reputation with Fence", 4, null)]
+    [InlineData("TraderStanding", "Reach 0.4 reputation with BTR Driver", 0.4, null)]
+    [InlineData("TraderStanding", "등대지기와 좋은 관계를 유지하기", 0, null)]
+    [InlineData("TraderLoyalty", "래그맨과의 우호도 2 레벨 달성하기", 2, null)]
+    [InlineData("TraderLoyalty", "Reach level 14 with Ragman", 4, 4d)]
+    [InlineData("Skill", "[주의력] 스킬 레벨 올리기", 8, 8d)]
+    [InlineData("HandoverItem", "금목걸이 3개 건네주기", 3, 3d)]
+    public void Level_objectives_do_not_repeat_the_value_as_a_count(string type, string text, double value, double? expected)
+    {
+        var q = Quest(Id(1), finish: [FinishCond(Id(11), type, value)]);
+
+        var cat = CatalogBuilder.Build(Input([q], locale: new() { [Id(11).ToString()] = text }), Now);
+
+        Assert.Equal(expected, Assert.Single(cat.Quests[Id(1)].Objectives).TargetCount);
     }
 
     /// <summary>
@@ -365,6 +385,18 @@ public class CatalogBuilderTests
         Assert.Equal("", obj.Text);
         Assert.Equal("황금 아령", obj.TargetName);
         Assert.Single(cat.Warnings, w => w.Code == WarningCodes.MissingLocale && w.Detail.Contains(Id(201).ToString()));
+    }
+
+    /// <summary>문구가 없는 GlobalVariableValue 는 게임에도 안 보이는 계산용이다(네트워크 제공자 - 파트 1).</summary>
+    [Fact]
+    public void Internal_variable_objectives_without_a_text_are_left_out()
+    {
+        var q = Quest(Id(1), finish: [FinishCond(Id(201), "GlobalVariableValue", value: 1), FinishCond(Id(202), "GlobalVariableValue", value: 1)]);
+
+        var cat = CatalogBuilder.Build(Input([q], locale: new() { [Id(202).ToString()] = "프라퍼와 대화하기" }), Now);
+
+        Assert.Equal("프라퍼와 대화하기", Assert.Single(cat.Quests[Id(1)].Objectives).Text);
+        Assert.DoesNotContain(cat.Warnings, w => w.Detail.Contains(Id(201).ToString()));
     }
 
     [Fact]

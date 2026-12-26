@@ -5,7 +5,7 @@ import { useT } from '../i18n/I18nContext'
 import type { UiKey } from '../i18n/index'
 import { BranchWarning } from './BranchWarning'
 import type { BranchInfo, NameLookup } from './derive'
-import { formatInt, formatObjective, formatRequirement, formatReward, shortId, stepName } from './format'
+import { endingLabel, formatInt, formatObjective, formatRequirement, formatReward, shortId, stepName } from './format'
 import { LineList, type ListLine } from './LineList'
 import { prepCount } from './prep'
 import { groupBySteps } from './steps'
@@ -135,6 +135,7 @@ function ObjectiveList({ quest, lines, reveal, stepStatus, onJump }: ObjectiveLi
           {step && (
             <h5 className="qc-step__h">
               {t('detail.step', { n: step.number })}
+              {step.ending && <span className="qc-tag qc-tag--branch" title={t('tag.endingRouteTitle')}>{endingLabel(step.ending, t)}</span>}
               {stepStatus?.(step.questId) === 'Fail' && <span className="qc-muted"> · {t('status.Fail')}</span>}
             </h5>
           )}

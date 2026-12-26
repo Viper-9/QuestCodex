@@ -33,6 +33,10 @@ public sealed record StartVariables(
                 .Select(a => a.VariableId!.Value.ToString())
                 .ToHashSet(StringComparer.Ordinal));
 
+    /// <summary>대화가 값을 직접 정하는 변수를 보는 조건. 그 값은 대화가 어디까지 갔는지라 횟수로 보여 주면 안 된다.</summary>
+    public bool IsSetByTalk(QuestCondition c)
+        => c.ConditionType == ConditionType && RequirementParser.TargetOf(c) is { } target && TalkVariables.Contains(target);
+
     /// <summary>GlobalVariableValue 조건 → 묶음 · 상인과 대화 · (무엇이 켜는지 모르면) other. 대상이 없으면 null.</summary>
     public Requirement? Parse(QuestCondition c, Quest quest, IReadOnlyDictionary<MongoId, Quest> quests, IReadOnlySet<string> hidden)
     {

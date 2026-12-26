@@ -64,6 +64,13 @@ function statusLabel(needStatuses: string[], t: T): string {
   return [...known, ...unknown].join(t('fmt.questStatusOr'))
 }
 
+const ENDINGS = new Set(['EscapedFromTarkovForHumanity', 'EscapedFromTarkovToFallInTheDarkness', 'YouDidntEscapeFromYourself', 'EscapedFromTarkovAndSurvived'])
+
+/** "엔딩 루트: 인류를 위하여". 게임 로케일의 엔딩 이름이 비어 있어 i18n 에 둔다 */
+export function endingLabel(ending: string, t: T): string {
+  return t('tag.endingRoute', { name: ENDINGS.has(ending) ? t(`ending.${ending}` as UiKey) : ending })
+}
+
 /** "여정 4단계" */
 export function stepName(s: StepRef, t: T): string {
   return t('fmt.chapterStep', { chapter: s.chapterName, n: s.number })

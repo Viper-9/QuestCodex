@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { getT } from '../i18n/index'
 import type { NameLookup } from './derive'
 import type { LockedDoor } from '../api/catalog'
-import { doorLabel, formatDuration, formatInt, formatObjective, formatRequirement, formatReward, formatSigned, lineText, shortId } from './format'
+import { doorLabel, endingLabel, formatDuration, formatInt, formatObjective, formatRequirement, formatReward, formatSigned, lineText, shortId } from './format'
 
 const ko = getT('kr')
 const en = getT('en')
@@ -130,6 +130,13 @@ describe('formatObjective', () => {
   })
   it('text 비고 targetName 도 없으면 conditionType 만', () => {
     expect(formatObjective({ conditionId: 'c', conditionType: 'CounterCreator', text: '', targetName: null, targetCount: null, prep: null }, ko)).toEqual({ parts: [{ text: 'CounterCreator' }], tone: 'normal' })
+  })
+})
+
+describe('endingLabel', () => {
+  it('엔딩 이름은 번역, 모르는 엔딩은 원문', () => {
+    expect(endingLabel('EscapedFromTarkovForHumanity', ko)).toBe('엔딩 루트: 인류를 위하여')
+    expect(endingLabel('NewEnding', ko)).toBe('엔딩 루트: NewEnding')
   })
 })
 

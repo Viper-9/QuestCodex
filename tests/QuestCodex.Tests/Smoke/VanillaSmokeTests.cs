@@ -60,11 +60,11 @@ public class VanillaSmokeTests
             catalog.Warnings.Where(w => w.Code == WarningCodes.DanglingPrereq).Select(w => $"{w.QuestId}: {w.Detail}"));
 
         // 이름 없는 내부 퀘스트는 빠지고, 이름 있는 퀘스트는 전부 남는다. 문구가 없는 목표는 스토리 챕터(하위 퀘스트를 가리키는 목표)와
-        // 5.0.0 데이터에 번역이 없는 두 개뿐이다(Network Provider - Part 1, Last Spurt - Pioneer).
+        // 5.0.0 데이터에 번역이 없는 하나뿐이다(Last Spurt - Pioneer).
         Assert.Equal(quests.Count, catalog.Quests.Count + catalog.HiddenQuestIds.Count);
         Assert.Equal(290, catalog.HiddenQuestIds.Count);
         Assert.All(catalog.Quests.Values, q => Assert.NotEqual(q.Id, q.Name));
-        Assert.Equal(["625d6ff5ddc94657c21a1625", "686531bc87eb213a8e078e99"],
+        Assert.Equal(["686531bc87eb213a8e078e99"],
             catalog.Warnings.Where(w => w.Code == WarningCodes.MissingLocale && quests[new MongoId(w.QuestId!)].IsStoryQuest != true)
                 .Select(w => w.QuestId));
         Assert.All(catalog.Quests.Values, q => Assert.True(q.IsVanilla));
@@ -87,6 +87,21 @@ public class VanillaSmokeTests
         Assert.Equal(12, starts.Count(x => x.Requirement is TraderTalkRequirement));
         Assert.Equal(["625d6ff5ddc94657c21a1625"],
             starts.Where(x => x.Requirement is OtherRequirement { ConditionType: "GlobalVariableValue" }).Select(x => x.Quest.Id));
+
+        // 대화로 끝나는 목표 84개는 횟수가 없고, 변수로 세는 나머지 8개(증거 36개·상인 11명 등)는 남는다
+        var variableObjectives = catalog.Quests.Values.SelectMany(q => q.Objectives).Where(o => o.ConditionType == "GlobalVariableValue").ToList();
+        Assert.Equal((84, 8), (variableObjectives.Count(o => o.TargetCount is null), variableObjectives.Count(o => o.TargetCount is not null)));
+
+        // 티켓의 엔딩 루트: 시작 단계마다 엔딩이 붙고, 그 엔딩의 마지막 단계(endings.json)는 다음 루트가 시작하기 전에 있다
+        var ticket = catalog.Quests["68da33fe00868edcb6025ac4"].Objectives.Select(o => o.Step!).DistinctBy(s => s.QuestId).ToList();
+        var routes = ticket.Where(s => s.Ending is not null).ToList();
+        Assert.Equal([30, 38, 43, 48], routes.Select(s => s.Number));
+        using var endings = JsonDocument.Parse(File.ReadAllText(Path.Combine(DataDir, "templates", "endings.json")));
+        var finals = endings.RootElement.GetProperty("elements").EnumerateArray().ToDictionary(
+            e => e.GetProperty("systemName").GetString()!,
+            e => ticket.Single(s => s.QuestId == e.GetProperty("conditions")[0].GetProperty("target").GetString()).Number);
+        Assert.Equal([37, 41, 47, 50], routes.Select(s => finals[s.Ending!]));
+        Assert.Equal(finals.Count, routes.Count);
 
         // 스토리 챕터: 단계(하위 퀘스트)의 목표를 펼친다. 문구가 없는 목표는 남지 않는다
         var chapters = catalog.Quests.Values.Where(q => q.TraderId == StoryChapters.TraderId).ToList();

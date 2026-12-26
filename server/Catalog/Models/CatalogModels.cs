@@ -60,7 +60,11 @@ public sealed record Objective(
 /// 스토리 챕터의 단계(하위 퀘스트). Number 는 챕터 안 순서(1부터, 내보내는 단계만 센다), LocationKey 는 하위 퀘스트에 묶인 맵(없으면 null).
 /// 진행 상태는 프로필에 하위 퀘스트마다 따로 있다(QuestProgress.Steps).
 /// </summary>
-public sealed record ObjectiveStep(string QuestId, int Number, string? LocationKey);
+public sealed record ObjectiveStep(string QuestId, int Number, string? LocationKey)
+{
+    /// <summary>이 단계부터 한 엔딩으로 가는 루트가 시작되면 그 엔딩(endings.json 의 systemName), 아니면 null.</summary>
+    public string? Ending { get; init; }
+}
 
 /// <summary>
 /// 처치(kills)·명중(shots) 하위 조건 하나가 인정하는 적. 값은 퀘스트 데이터 그대로다.

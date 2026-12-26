@@ -170,6 +170,8 @@ export interface ObjectiveStep {
   questId: string
   number: number
   locationKey: string | null
+  /** 이 단계부터 한 엔딩으로 가는 루트가 시작된다. 필드가 생기기 전 서버는 undefined */
+  ending?: string | null
 }
 
 /**

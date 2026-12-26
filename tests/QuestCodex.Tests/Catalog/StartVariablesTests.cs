@@ -70,6 +70,23 @@ public class StartVariablesTests
         => Assert.Equal(Prapor.ToString(),
             Assert.IsType<TraderTalkRequirement>(Assert.Single(Build(Tier(5, 1, VarCond(Talk, 1))).Quests[Id(5)].Requirements)).TraderId);
 
+    /// <summary>대화가 정하는 값은 대화가 어디까지 갔는지이지 횟수가 아니다("케르만과 대화하기 ×2"). 세는 변수는 개수를 남긴다.</summary>
+    [Fact]
+    public void Objective_set_by_dialogue_has_no_count()
+    {
+        QuestCondition Finish(int id, MongoId target, double value) => new()
+        {
+            Id = Id(id), ConditionType = "GlobalVariableValue", DynamicLocale = false,
+            Target = new SPTarkov.Server.Core.Utils.Json.ListOrT<string>(null, target), Value = value, CompareMethod = "==",
+        };
+
+        var quest = Quest(Id(8), finish: [Finish(801, Talk, 2), Finish(802, Id(999), 5)]);
+        quest.Localization = new() { ["en"] = new() { [Id(801).ToString()] = "Talk to Kerman", [Id(802).ToString()] = "Unlock traders" } };
+        var objectives = Build(quest).Quests[Id(8)].Objectives;
+
+        Assert.Equal([null, 5d], objectives.Select(o => o.TargetCount));
+    }
+
     [Fact]
     public void Variable_nobody_is_known_to_set_stays_other()
         => Assert.Equal("GlobalVariableValue",
