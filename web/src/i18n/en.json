@@ -375,6 +375,8 @@
   "map.boss.on.factory4_night": "night",
   "map.boss.on.sandbox": "low level",
   "map.boss.on.sandbox_high": "high level",
+  "map.boss.on.laboratory": "normal",
+  "map.boss.on.laboratory_dark": "dark",
   "map.boss.name.bossBully": "Reshala",
   "map.boss.name.bossKilla": "Killa",
   "map.boss.name.bossGluhar": "Glukhar",

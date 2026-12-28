@@ -23,6 +23,8 @@ describe('bossLine', () => {
     expect(bossLine(priest, t)).toBe('Cultist Priest (night) 30%')
     expect(bossLine({ ...priest, onlyOn: 'sandbox_high' }, t)).toBe('Cultist Priest (high level, night) 30%')
     expect(bossLine({ ...priest, onlyOn: 'factory4_night' }, t)).toBe('Cultist Priest (night) 30%')
+    expect(bossLine({ ...priest, onlyOn: 'laboratory' }, t)).toBe('Cultist Priest (normal, night) 30%')
+    expect(bossLine({ ...priest, onlyOn: 'laboratory_dark' }, t)).toBe('Cultist Priest (dark, night) 30%')
   })
 
   it('맵을 순환하는 보스는 순환 표시와 확률을 함께 쓴다', () => {
