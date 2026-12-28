@@ -60,7 +60,7 @@ public class QuestChainsTests
 
         var catalog = JsonSerializer.Deserialize<CatalogModel>(File.ReadAllText(path), new JsonSerializerOptions(JsonSerializerDefaults.Web))!;
         var kappa = QuestChains.PrerequisitesOf(catalog, CatalogBuilder.CollectorId);
-        var lightkeeper = QuestChains.PrerequisitesOf(catalog, QuestChains.InformationSourceId);
+        var lightkeeper = QuestChains.PrerequisitesOf(catalog, QuestChains.GettingAcquaintedId);
         Assert.Equal(251, kappa.Count);
         Assert.Equal(100, lightkeeper.Count);
         Assert.Equal(90, kappa.Intersect(lightkeeper).Count());

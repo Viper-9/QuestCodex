@@ -178,7 +178,7 @@ public class BriefingBuilderTests
         Assert.Equal(new[] { "b", "c", "a" }, r.Anywhere.Quests.Select(q => q.QuestId));
     }
 
-    // Collector 는 a 를, Information Source 는 a·c 를 Success 로 요구한다. x 는 어느 쪽도 아니다.
+    // Collector 는 a 를, Getting Acquainted 는 a·c 를 Success 로 요구한다. x 는 어느 쪽도 아니다.
     // 맵 탭과 아무 맵 목록 양쪽에서 채워지는지 본다.
     [Fact]
     public void Quests_carry_kappa_and_lightkeeper_flags()
@@ -188,14 +188,14 @@ public class BriefingBuilderTests
         var c = Quest("c", [Obj("c1", "CounterCreator", Prep(exitStatuses: ["Survived"]), 10, text: "Any")]);
         var x = Quest("x", [Obj("x1", "CounterCreator", Prep(exitStatuses: ["Survived"]), 10, text: "Other")]);
         var collector = Quest(CatalogBuilder.CollectorId, [], requirements: [Done("a")]);
-        var source = Quest(QuestChains.InformationSourceId, [], requirements: [Done("a"), Done("c")]);
+        var acquainted = Quest(QuestChains.GettingAcquaintedId, [], requirements: [Done("a"), Done("c")]);
         var prog = B.Progress(new()
         {
             ["a"] = Qp("Started", new() { ["a1"] = Op(1, 5) }),
             ["c"] = Qp("Started", new() { ["c1"] = Op(1, 10) }),
             ["x"] = Qp("Started", new() { ["x1"] = Op(1, 10) }),
         });
-        var r = BriefingBuilder.Build(B.Catalog([a, c, x, collector, source]), prog, MapIndex.Parse(IndexJson), "9.9.9", DateTimeOffset.UnixEpoch);
+        var r = BriefingBuilder.Build(B.Catalog([a, c, x, collector, acquainted]), prog, MapIndex.Parse(IndexJson), "9.9.9", DateTimeOffset.UnixEpoch);
 
         var woods = r.Maps.Single(m => m.Key == "woods").Quests.Single();
         Assert.Equal(("a", true, true), (woods.QuestId, woods.Kappa, woods.Lightkeeper));
@@ -217,13 +217,13 @@ public class BriefingBuilderTests
         var a = Quest("a", [Obj("a1", "CounterCreator", Prep(mapKeys: ["woods"]), 5, text: "Kill")]);
         var c = Quest("c", [Obj("c1", "CounterCreator", Prep(exitStatuses: ["Survived"]), 10, text: "Any")]);
         var collector = Quest(CatalogBuilder.CollectorId, [], requirements: [Done("a"), Done("B")]);
-        var source = Quest(QuestChains.InformationSourceId, [], requirements: [Done("c"), Done("a")]);
+        var acquainted = Quest(QuestChains.GettingAcquaintedId, [], requirements: [Done("c"), Done("a")]);
         var prog = B.Progress(new()
         {
             ["a"] = Qp("Started", new() { ["a1"] = Op(1, 5) }),
             ["c"] = Qp("Started", new() { ["c1"] = Op(1, 10) }),
         });
-        var r = BriefingBuilder.Build(B.Catalog([a, c, Quest("B", []), collector, source]), prog, MapIndex.Parse(IndexJson), "9.9.9", DateTimeOffset.UnixEpoch);
+        var r = BriefingBuilder.Build(B.Catalog([a, c, Quest("B", []), collector, acquainted]), prog, MapIndex.Parse(IndexJson), "9.9.9", DateTimeOffset.UnixEpoch);
 
         Assert.Equal(["B", "a"], r.KappaQuests);
         Assert.Equal(["a", "c"], r.LightkeeperQuests);

@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using QuestCodex.Catalog.Models;
 
 namespace QuestCodex.Briefing.Models;
@@ -5,7 +6,7 @@ namespace QuestCodex.Briefing.Models;
 // 브리핑 응답 형식(schemaVersion 1). Briefing 모드가 이 JSON 을 그대로 읽는다.
 // 필드를 추가하는 건 괜찮지만 이름이나 뜻을 바꾸면 BriefingBuilder.SchemaVersion 을 올린다.
 
-// KappaQuests, LightkeeperQuests 는 Collector, Information Source 의 선행 퀘스트 전체(완료 여부와 상관없이, ordinal 정렬).
+// KappaQuests, LightkeeperQuests 는 Collector, Getting Acquainted 의 선행 퀘스트 전체(완료 여부와 상관없이, ordinal 정렬).
 // 응답에 없는 퀘스트(Briefing 이 게임에서 직접 만드는 제출·완료 가능 묶음)에도 배지를 붙이려고 따로 싣는다.
 // 응답 안 퀘스트의 Kappa, Lightkeeper 와 같은 집합이다.
 public sealed record BriefingResponse(
@@ -50,16 +51,18 @@ public sealed record BriefingBossZone(string Zone, MapPoint Position, IReadOnlyL
 public sealed record BriefingBosses(IReadOnlyList<BriefingBossZone> Zones, IReadOnlyList<BriefingBoss> Unplaced);
 
 // Marker 는 지도 번호. 좌표가 있는 퀘스트에만 1부터 붙고 나머지는 null. Current, Target 은 QuestLines 에서 계산한다.
-// Kappa 는 Collector 의 선행 퀘스트, Lightkeeper 는 Information Source(등대지기 첫 퀘스트)의 선행 퀘스트라는 뜻(QuestChains 참고).
+// Kappa 는 Collector 의 선행 퀘스트, Lightkeeper 는 Getting Acquainted(등대지기를 처음 만나는 퀘스트)의 선행 퀘스트라는 뜻(QuestChains 참고).
 public sealed record BriefingQuest(
     string QuestId, string TraderId, string Name, int? Marker, string Summary, double? Current, double? Target,
     IReadOnlyList<BriefingObjective> Objectives, bool Kappa, bool Lightkeeper);
 
 // Locations 는 월드 좌표 그대로. 맵 탭 안에서는 그 탭 것만 하나로 합치고 Map 을 탭 키로 둔다.
 // Enemies 는 처치·명중 목표가 인정하는 적(하위 조건마다 하나). 그 밖의 목표는 빈 목록.
+// GameQuestId 는 스토리 챕터의 목표가 게임에서 실제로 속한 하위 퀘스트(단계) ID. 일반 퀘스트는 QuestId 와 같으니 필드째 뺀다.
 public sealed record BriefingObjective(
     string ConditionId, string Text, double Current, double? Target, bool InferredMap, IReadOnlyList<ObjectiveLocation> Locations,
-    IReadOnlyList<BriefingEnemy> Enemies);
+    IReadOnlyList<BriefingEnemy> Enemies,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? GameQuestId);
 
 // 처치(Kind "kills")·명중("shots") 목표 하나가 인정하는 적. 게임 판정 규칙은 카탈로그 EnemyRule 주석 참고.
 // Target 은 Savage, AnyPmc, Usec, Bear, Any 중 하나(모드는 다른 값도 가능). AnyPmc = USEC·BEAR, Any = 아군이 아닌 누구나.

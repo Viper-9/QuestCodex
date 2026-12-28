@@ -375,6 +375,8 @@
   "map.boss.on.factory4_night": "야간",
   "map.boss.on.sandbox": "저레벨",
   "map.boss.on.sandbox_high": "고레벨",
+  "map.boss.on.laboratory": "일반",
+  "map.boss.on.laboratory_dark": "다크",
   "map.boss.name.bossBully": "르샬라",
   "map.boss.name.bossKilla": "킬라",
   "map.boss.name.bossGluhar": "글루하",
