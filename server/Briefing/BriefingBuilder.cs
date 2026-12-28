@@ -29,7 +29,7 @@ public static class BriefingBuilder
         var bosses = (SortedDictionary<string, MapBossSpawns>?)catalog.Bosses;
         var groupMaps = serverMaps.Concat(bosses?.Keys ?? Enumerable.Empty<string>()).ToList();
         var flags = new QuestFlags(
-            QuestChains.PrerequisitesOf(catalog, CatalogBuilder.CollectorId), QuestChains.PrerequisitesOf(catalog, QuestChains.InformationSourceId));
+            QuestChains.PrerequisitesOf(catalog, CatalogBuilder.CollectorId), QuestChains.PrerequisitesOf(catalog, QuestChains.GettingAcquaintedId));
 
         var maps = RaidPlan.MapTabs(entries, catalog.Exits.Keys).Select(tab =>
         {
@@ -78,7 +78,7 @@ public static class BriefingBuilder
         var objectives = g.Entries.Select(e => new BriefingObjective(
             e.Objective.ConditionId, BriefingText.ObjectiveText(e.Objective, lang), e.Progress?.Current ?? 0, e.Progress?.Target,
             e.Inferred, map is null ? e.Objective.Locations : LocationsFor(e.Objective, map),
-            Enemies(e.Objective, lang))).ToList();
+            Enemies(e.Objective, lang), e.Objective.Step?.QuestId)).ToList();
         return new BriefingQuest(g.Quest.Id, g.Quest.TraderId, g.Quest.Name, marker, line.Summary, line.Current, line.Target, objectives,
             flags.Kappa.Contains(g.Quest.Id), flags.Lightkeeper.Contains(g.Quest.Id));
     }

@@ -1,6 +1,8 @@
+using System.Text.Json;
 using QuestCodex.Briefing;
 using QuestCodex.Catalog.Models;
 using QuestCodex.Progress.Models;
+using QuestCodex.Web;
 using static QuestCodex.Tests.Briefing.B;
 
 namespace QuestCodex.Tests.Briefing;
@@ -78,4 +80,26 @@ public class StoryStepTests
     [Fact]
     public void Without_step_status_nothing_is_active()
         => Assert.Empty(RaidPlan.RaidEntries(B.Catalog([Tour]), B.Progress(new() { ["tour"] = Qp("Started") })));
+
+    // 게임에서 단계의 목표는 챕터가 아니라 하위 퀘스트에 들어 있어, Briefing 이 실시간 진행을 찾을 ID 를 따로 받는다.
+    [Fact]
+    public void Briefing_objectives_carry_the_game_quest_of_their_step()
+    {
+        var catalog = B.Catalog([
+            Quest("tour", [Obj("door", "CounterCreator") with { Step = S1 }], name: "Tour"),
+            Quest("plain", [Obj("kill", "CounterCreator", Prep(mapKeys: ["shoreline"]))], name: "Plain"),
+        ]);
+        var progress = B.Progress(new()
+        {
+            ["tour"] = Qp("Started") with { Steps = new(StringComparer.Ordinal) { ["s1"] = "Started" } },
+            ["plain"] = Qp("Started"),
+        });
+        var response = BriefingBuilder.Build(catalog, progress, MapIndex.Parse("""{ "maps": [] }"""), "9.9.9", DateTimeOffset.UnixEpoch);
+        var quests = response.Maps.Single(m => m.Key == "shoreline").Quests;
+
+        Assert.Equal("s1", quests.Single(q => q.QuestId == "tour").Objectives.Single().GameQuestId);
+        var plain = quests.Single(q => q.QuestId == "plain").Objectives.Single();
+        Assert.Null(plain.GameQuestId);
+        Assert.DoesNotContain("gameQuestId", JsonSerializer.Serialize(plain, QuestCodexJson.Options)); // 일반 퀘스트는 필드째 빠진다
+    }
 }
